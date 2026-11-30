@@ -2,11 +2,6 @@ import SwiftUI
 import MusicReadOnlyClient
 
 public struct PadLibraryView: View {
-    private enum FolderSelection {
-        case snapshotSource
-        case playbackRoot(String)
-    }
-
     @Environment(\.scenePhase) private var scenePhase
     @State private var snapshotStatus = "No verified snapshot loaded"
     @State private var localSnapshotUpdatedAt: Date?
@@ -23,10 +18,8 @@ public struct PadLibraryView: View {
     @State private var playCountsByAlbumID: [String: Int] = [:]
     @State private var resumePositionsByTrackID: [String: TimeInterval] = [:]
     @State private var showsFavouritesOnly = false
-    @State private var showsClearPlaybackActivityConfirmation = false
-    @State private var showsClearFavouritesConfirmation = false
-    @State private var isChoosingFolder = false
-    @State private var folderSelection: FolderSelection?
+    @State private var showsSettings = false
+    @State private var sharingFeedback: String?
     @State private var message: String?
     @State private var isLoadingSnapshot = true
     @State private var snapshotRefresh: SnapshotRefresh
@@ -49,126 +42,60 @@ public struct PadLibraryView: View {
     }
 
     public var body: some View {
+        let settingsContent = settings
         NavigationStack {
-            List {
-                Section("Catalogue") {
-                    Text(snapshotStatus)
-                    Text("Read-only companion").foregroundStyle(.secondary)
-                    if let localSnapshotUpdatedAt {
-                        Text("Last verified refresh \(localSnapshotUpdatedAt.formatted(date: .abbreviated, time: .shortened))")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    if let sourceDirectory {
-                        Text(sourceDirectory.path).font(.caption).foregroundStyle(.secondary)
-                    } else if sourceUnavailable {
-                        Text("The saved sharing folder is unavailable. Reconnect and retry, or choose the folder again.")
-                            .font(.caption).foregroundStyle(.secondary)
-                        Button("Retry Sharing Folder") { checkForNewerSource() }
-                            .disabled(sourceCheck != nil || isSavingSnapshotSource)
-                    } else {
-                        Text("Choose the published snapshot folder to refresh.").font(.caption).foregroundStyle(.secondary)
-                    }
-                    Button("Choose snapshot source") { chooseFolder(for: .snapshotSource) }
-                        .disabled(isLoadingSnapshot || snapshotRefresh.isRefreshing || isSavingSnapshotSource)
-                    Button("Refresh snapshot") { refreshSnapshot() }
-                        .disabled(sourceDirectory == nil || isLoadingSnapshot || snapshotRefresh.isRefreshing || isSavingSnapshotSource)
-                    if isLoadingSnapshot {
-                        ProgressView("Opening local snapshot…")
-                    } else if snapshotRefresh.isRefreshing {
-                        ProgressView("Refreshing snapshot…")
-                    } else if isSavingSnapshotSource || (sourceDirectory == nil && sourceCheck != nil) {
-                        ProgressView("Opening sharing folder…")
-                    } else if updateAvailable {
-                        Text("A newer published snapshot is available.").font(.caption).foregroundStyle(.orange)
+            Group {
+                if let catalogue {
+                    albumLibrary(catalogue)
+                } else if isLoadingSnapshot {
+                    ProgressView("Opening library…")
+                } else {
+                    ContentUnavailableView {
+                        Label("Set Up Your Library", systemImage: "music.note.list")
+                    } description: {
+                        Text("Connect to the shared catalogue published from your Mac.")
+                    } actions: {
+                        Button("Open Settings") { showsSettings = true }
+                            .buttonStyle(.borderedProminent)
                     }
                 }
-                Section("This iPad") {
-                    LabeledContent("Favourites", value: String(favouriteAlbumIDs.count))
-                    LabeledContent("Recently played", value: String(recentlyPlayedAlbumIDs.count))
-                    LabeledContent("Albums with local play counts", value: String(playCountsByAlbumID.count))
-                    LabeledContent("Saved track positions", value: String(resumePositionsByTrackID.count))
-                    Text("These preferences remain on this iPad and are never sent to the Mac catalogue.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Section("Albums") {
-                    if let catalogue {
-                        Text("Revision \(catalogue.catalogueRevision) · \(catalogue.albums.count) albums").font(.caption).foregroundStyle(.secondary)
-                        if !recentlyPlayedAlbums.isEmpty {
-                            HStack {
-                                Text("Recently played").font(.caption).foregroundStyle(.secondary)
-                                Spacer()
-                                Button("Clear") { clearRecentlyPlayed() }.font(.caption)
-                            }
-                            ForEach(recentlyPlayedAlbums) { album in
-                                albumLink(album)
-                            }
-                            Divider()
-                        }
-                        if recentlyPlayedAlbums.isEmpty && listedAlbums.isEmpty {
-                            Text("No albums match your search.").foregroundStyle(.secondary)
-                        }
-                        if !listedAlbums.isEmpty {
-                            if !recentlyPlayedAlbums.isEmpty {
-                                Text("All albums").font(.caption).foregroundStyle(.secondary)
-                            }
-                            ForEach(listedAlbums) { album in
-                                albumLink(album)
-                            }
-                        }
-                    } else {
-                        Text("Refresh a verified snapshot to browse albums.").foregroundStyle(.secondary)
-                    }
-                }
-                playbackFolderSection
             }
-            .navigationTitle("Music Library")
-            .searchable(text: $searchText, prompt: "Search title, edition, catalogue number")
+            .navigationTitle("Albums")
             .toolbar {
-                Toggle("Favourites only", isOn: $showsFavouritesOnly)
-                Menu("Local data") {
-                    Button("Clear Local Favourites…", role: .destructive) {
-                        showsClearFavouritesConfirmation = true
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if catalogue != nil {
+                        Toggle(isOn: $showsFavouritesOnly) {
+                            Label("Favourites Only", systemImage: showsFavouritesOnly ? "star.fill" : "star")
+                        }
+                        .toggleStyle(.button)
+                        .labelStyle(.iconOnly)
                     }
-                    Button("Clear Local Playback Activity…", role: .destructive) {
-                        showsClearPlaybackActivityConfirmation = true
-                    }
+                    Button("Settings", systemImage: "gearshape") { showsSettings = true }
                 }
-            }
-            .task { if isLoadingSnapshot { await loadState() } }
-            .onChange(of: scenePhase) { _, phase in
-                if phase == .active {
-                    checkForNewerSource()
-                    if playbackRootCheck == nil { checkPlaybackRoots() }
-                }
-                else { persistCurrentResumePosition() }
-            }
-            .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { result in
-                let selection = folderSelection
-                folderSelection = nil
-                switch selection {
-                case .snapshotSource: selectSnapshotSource(result)
-                case .playbackRoot(let id): selectSMBRoot(result, rootID: id)
-                case nil: break
-                }
-            }
-            .alert("Music Library", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-                Button("OK", role: .cancel) { message = nil }
-            } message: { Text(message ?? "") }
-            .alert("Playback", isPresented: Binding(get: { playback.errorMessage != nil }, set: { if !$0 { playback.dismissError() } })) {
-                Button("OK", role: .cancel) { playback.dismissError() }
-            } message: { Text(playback.errorMessage ?? "") }
-            .confirmationDialog("Clear local playback activity?", isPresented: $showsClearPlaybackActivityConfirmation, titleVisibility: .visible) {
-                Button("Clear Recently Played, Counts, and Resume", role: .destructive) { clearPlaybackActivity() }
-            } message: {
-                Text("This affects only this iPad. Favourites, snapshots, SMB mappings, and the Mac catalogue will remain unchanged.")
-            }
-            .confirmationDialog("Clear local favourites?", isPresented: $showsClearFavouritesConfirmation, titleVisibility: .visible) {
-                Button("Clear Favourites", role: .destructive) { clearFavourites() }
-            } message: {
-                Text("This affects only this iPad. Playback activity, snapshots, SMB mappings, and the Mac catalogue will remain unchanged.")
             }
         }
+        .task { if isLoadingSnapshot { await loadState() } }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                checkForNewerSource()
+                if playbackRootCheck == nil { checkPlaybackRoots() }
+            } else {
+                persistCurrentResumePosition()
+            }
+        }
+        .sheet(isPresented: $showsSettings) { settingsContent }
+        .alert("Music Library", isPresented: Binding(
+            get: { !showsSettings && message != nil },
+            set: { if !$0 && !showsSettings { message = nil } }
+        )) {
+            Button("OK", role: .cancel) { message = nil }
+        } message: { Text(message ?? "") }
+        .alert("Playback", isPresented: Binding(
+            get: { !showsSettings && playback.errorMessage != nil },
+            set: { if !$0 && !showsSettings { playback.dismissError() } }
+        )) {
+            Button("OK", role: .cancel) { playback.dismissError() }
+        } message: { Text(playback.errorMessage ?? "") }
         .onReceive(playback.playbackEnded) { end in
             switch end {
             case .completed(let trackID):
@@ -180,65 +107,72 @@ public struct PadLibraryView: View {
         }
     }
 
-    private var playbackFolderSection: some View {
-        let roots = catalogue?.playbackRoots ?? []
-        let rootIDs = Set(roots.map(\.id))
-        let mappingsByID = Dictionary(mappings.map { ($0.publishedRootID, $0) }, uniquingKeysWith: { first, _ in first })
-        let names = Dictionary(grouping: roots.compactMap(\.displayName), by: { $0.lowercased() })
+    private func albumLibrary(_ catalogue: ReadOnlyCatalogue) -> some View {
+        let recent = recentlyPlayedAlbums
+        let recentIDs = Set(recent.map(\.id))
+        let remaining = filteredAlbums.filter { !recentIDs.contains($0.id) }
+        return List {
+            if snapshotRefresh.isRefreshing {
+                ProgressView("Updating library…")
+            } else if updateAvailable {
+                Button(action: refreshSnapshot) {
+                    Label("Update Library", systemImage: "arrow.down.circle")
+                }
+                .accessibilityHint("Refreshes the shared catalogue from your Mac")
+            }
 
-        return Section("Playback Folders") {
-            if roots.isEmpty {
-                Text(catalogue == nil
-                     ? "Refresh the shared catalogue to see its playback folders."
-                     : "This snapshot has no playback folders.")
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(roots) { root in
-                let duplicateName = (names[root.displayName?.lowercased() ?? ""]?.count ?? 0) > 1
-                playbackFolderRow(root, mapping: mappingsByID[root.id], duplicateName: duplicateName)
-            }
-            ForEach(mappings.filter { !rootIDs.contains($0.publishedRootID) }, id: \.publishedRootID) { mapping in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(mapping.localURL.lastPathComponent)
-                    Text("Saved mapping outside this snapshot").font(.caption).foregroundStyle(.secondary)
-                }
-                .swipeActions(allowsFullSwipe: false) {
-                    Button("Remove Mapping", role: .destructive) { removeMapping(mapping.publishedRootID) }
+            if !recent.isEmpty {
+                Section("Recently Played") {
+                    ForEach(recent) { album in albumLink(album) }
                 }
             }
-            if !mappings.isEmpty {
-                Button("Check Playback Folders") { checkPlaybackRoots() }
-                    .disabled(playbackRootCheck != nil)
-                if playbackRootCheck != nil { ProgressView("Checking playback folders…") }
+            if !remaining.isEmpty {
+                Section {
+                    ForEach(remaining) { album in albumLink(album) }
+                } header: {
+                    if !recent.isEmpty { Text("More Albums") }
+                }
+            } else if recent.isEmpty {
+                if catalogue.albums.isEmpty {
+                    ContentUnavailableView("No Albums", systemImage: "music.note.list")
+                } else if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    ContentUnavailableView.search(text: searchText)
+                } else {
+                    ContentUnavailableView("No Favourites", systemImage: "star")
+                }
             }
         }
+        .searchable(text: $searchText, prompt: "Search albums")
     }
 
-    private func playbackFolderRow(_ root: ReadOnlyPlaybackRoot, mapping: SMBRootMapping?, duplicateName: Bool) -> some View {
-        let suffix = String(root.id.prefix(8))
-        let title = root.displayName ?? "Playback Folder \(suffix)"
-        let label = duplicateName ? "\(title) · \(suffix)" : title
-        return HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(label)
-                if let mapping {
-                    let localName = mapping.localURL.lastPathComponent
-                    if localName != title { Text(localName).font(.caption).foregroundStyle(.secondary) }
-                    Text(playbackRootStatus(root.id)).font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            Spacer()
-            Button(mapping == nil ? "Choose Folder…" : "Change Folder…") {
-                chooseFolder(for: .playbackRoot(root.id))
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(mapping == nil ? "Choose a folder for \(label)" : "Change the folder for \(label)")
-        }
-        .swipeActions(allowsFullSwipe: false) {
-            if mapping != nil {
-                Button("Remove Mapping", role: .destructive) { removeMapping(root.id) }
-            }
-        }
+    private var settings: some View {
+        let sourceControlsDisabled = isLoadingSnapshot || snapshotRefresh.isRefreshing || isSavingSnapshotSource
+        return PadSettingsView(
+            sharing: .init(
+                status: snapshotStatus, revision: catalogue?.catalogueRevision, verifiedAt: localSnapshotUpdatedAt,
+                source: sourceDirectory, sourceUnavailable: sourceUnavailable, checkingSource: sourceCheck != nil,
+                controlsDisabled: sourceControlsDisabled, progress: sharingProgress, updateAvailable: updateAvailable,
+                feedback: sharingFeedback, retry: checkForNewerSource, refresh: refreshSnapshot, select: selectSnapshotSource
+            ),
+            folders: .init(
+                roots: catalogue?.playbackRoots, mappings: mappings, availability: playbackRoots,
+                checking: playbackRootCheck != nil, check: { checkPlaybackRoots() },
+                select: selectSMBRoot, remove: removeMapping
+            ),
+            activity: .init(
+                favourites: favouriteAlbumIDs.count, recent: recentlyPlayedAlbumIDs.count,
+                playCounts: playCountsByAlbumID.count, resumePositions: resumePositionsByTrackID.count,
+                clearFavourites: clearFavourites, clearRecent: clearRecentlyPlayed, clearPlayback: clearPlaybackActivity
+            ),
+            message: $message
+        )
+    }
+
+    private var sharingProgress: String? {
+        if isLoadingSnapshot { return "Opening local snapshot…" }
+        if snapshotRefresh.isRefreshing { return "Refreshing snapshot…" }
+        if isSavingSnapshotSource || (sourceDirectory == nil && sourceCheck != nil) { return "Opening sharing folder…" }
+        return nil
     }
 
     private func loadState() async {
@@ -277,6 +211,7 @@ public struct PadLibraryView: View {
         guard !snapshotRefresh.isRefreshing, !isSavingSnapshotSource else { return }
         do {
             let directory = try result.get()
+            sharingFeedback = nil
             cancelSourceCheck()
             isSavingSnapshotSource = true
             let store = sourceStore
@@ -291,7 +226,7 @@ public struct PadLibraryView: View {
                     sourceUnavailable = false
                     updateAvailable = false
                     updateSnapshotStatus()
-                    message = "Snapshot source saved. Refresh when ready."
+                    sharingFeedback = "Sharing folder saved. Refresh to load its catalogue."
                 case .failure(let error):
                     message = "Could not save snapshot source: \(error.localizedDescription)"
                 }
@@ -312,11 +247,6 @@ public struct PadLibraryView: View {
         }
     }
 
-    private func chooseFolder(for selection: FolderSelection) {
-        folderSelection = selection
-        isChoosingFolder = true
-    }
-
     private func selectSMBRoot(_ result: Result<URL, Error>, rootID: String) {
         do {
             let directory = try result.get()
@@ -332,6 +262,7 @@ public struct PadLibraryView: View {
 
     private func refreshSnapshot() {
         guard let sourceDirectory, !isLoadingSnapshot, !snapshotRefresh.isRefreshing, !isSavingSnapshotSource else { return }
+        sharingFeedback = nil
         cancelSourceCheck()
         snapshotRefresh.start(from: sourceDirectory) { result in
             switch result {
@@ -341,7 +272,7 @@ public struct PadLibraryView: View {
                     localSnapshotUpdatedAt = snapshot.verifiedAt
                 }
                 updateSnapshotStatus()
-                message = snapshot.updated ? "Snapshot updated." : "Already using the latest verified snapshot."
+                sharingFeedback = snapshot.updated ? "Snapshot updated." : "Already using the latest verified snapshot."
                 updateAvailable = false
                 checkForNewerSource()
             case .failure(let error):
@@ -357,14 +288,6 @@ public struct PadLibraryView: View {
             mappings = try mappingStore.mappings()
             checkPlaybackRoots(reset: true)
         } catch { message = "Could not remove SMB root: \(error.localizedDescription)" }
-    }
-
-    private func playbackRootStatus(_ id: String) -> String {
-        switch playbackRoots[id] {
-        case .available: "Available"
-        case .offline: "Offline · Reconnect or choose the folder again"
-        case .checking, nil: "Checking…"
-        }
     }
 
     private func checkPlaybackRoots(reset: Bool = false) {
@@ -430,11 +353,6 @@ public struct PadLibraryView: View {
         guard let catalogue else { return [] }
         let albumsByID = Dictionary(uniqueKeysWithValues: catalogue.albums.map { ($0.id, $0) })
         return recentlyPlayedAlbumIDs.compactMap { albumsByID[$0] }.filter { $0.matches(searchText) && (!showsFavouritesOnly || favouriteAlbumIDs.contains($0.id)) }
-    }
-
-    private var listedAlbums: [ReadOnlyAlbum] {
-        let recentIDs = Set(recentlyPlayedAlbums.map(\.id))
-        return filteredAlbums.filter { !recentIDs.contains($0.id) }
     }
 
     @ViewBuilder private func albumLink(_ album: ReadOnlyAlbum) -> some View {

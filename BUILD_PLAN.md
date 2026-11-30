@@ -408,6 +408,10 @@ The iPad playback-folder picker uses the Mac's published folder names.
 Legacy snapshots offer choices derived from the tracks' published root
 references. The listener selects a folder for each root directly in the app.
 
+The iPad opens to Albums. Settings holds sharing, playback folders, and
+device-local activity. The album screen keeps search, favourites, recently
+played albums, and a compact update action when a newer snapshot is found.
+
 Store more than an absolute path:
 
 - storage-root ID plus relative path;

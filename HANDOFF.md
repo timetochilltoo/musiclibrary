@@ -4,7 +4,32 @@ Last updated: 30 November 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — named companion playback folders
+## Current resume — companion Albums and Settings
+
+The Pad shell opens into Albums with search, favourites, recently played,
+and an update action when a newer snapshot is available. With no cache, it
+offers Settings as the connection entry point. The Settings sheet owns the
+shared-catalogue controls, playback mappings, device-local statistics,
+clear-data confirmations, and folder importer. The library shell keeps the
+active catalogue and playback services across presentation and dismissal.
+
+The iPad app target now embeds `MusicReadOnlyClient.framework` alongside
+the shell framework. A disposable simulator launch exposed the missing
+runtime dependency despite a successful compile.
+
+The 22 focused tests, 307 Debug tests, 296 Release tests, Swift build,
+iOS Simulator build and whitespace checks passed. A disposable iPad
+Simulator opened two synthetic albums offline and showed the setup
+entry point when launched without the cache. Interactive Settings,
+physical iPad and live SMB use remain unverified. Logs are at
+`/private/tmp/musiclibrary-companion-settings-{focused,debug,release,build,ios}.log`.
+
+Next **audit the companion snapshot fields for artist and artwork browsing**,
+starting with album credit names under BUILD_PLAN.md §12.14. The latest
+packaged Mac app is Music Library 0.72 build 73 with SQLite schema 17.
+See [the migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — named companion playback folders
 
 The prior companion payload exposes root IDs on track assets. The Mac now
 publishes an optional `playbackRoots` array with IDs and display names for

@@ -11,10 +11,13 @@
 		3438F8DEB9A8360E8BBF7ACE /* SnapshotClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4920C53336EBCE7A88644BAB /* SnapshotClient.swift */; };
 		3B2F2325D2450A6007A68095 /* SnapshotSourceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B62A24938336427C3F1E85D /* SnapshotSourceStore.swift */; };
 		45641128E2AC8382386EE46F /* SMBRootMappings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5640DB9CD4A8206555966A5D /* SMBRootMappings.swift */; };
+		4A31329C9BD6D401C322EAC4 /* MusicReadOnlyClient.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 966A650DEE7F65D5BD9D30C3 /* MusicReadOnlyClient.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		63B3FC43303DB7A06E27CF2D /* MusicLibraryPadShell.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 1067564D050237B95ADA60D4 /* MusicLibraryPadShell.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		6545B28A6A87B83078D6DAE7 /* SnapshotRefresh.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C8A0A747E0BA96FCEA68942 /* SnapshotRefresh.swift */; };
 		777A31DBCF18118DD6810D66 /* MusicLibraryPadApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8214D0D6CE18C6FC1E82DD32 /* MusicLibraryPadApp.swift */; };
+		8571BA75869ACCEFDFB00E6C /* PadSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 399FB021217BAE0F5E498E2D /* PadSettingsView.swift */; };
 		973FC85CA525DDF25BC5DC8D /* PadLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2D3A5718D9655919CB9BC53 /* PadLibraryView.swift */; };
+		A23D88FD1341E0EF46B7D376 /* MusicReadOnlyClient.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 966A650DEE7F65D5BD9D30C3 /* MusicReadOnlyClient.framework */; };
 		A84CD86FA09B35A691C15E4E /* MusicReadOnlyClient.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 966A650DEE7F65D5BD9D30C3 /* MusicReadOnlyClient.framework */; };
 		B6740F106BC83E13C2C27298 /* MusicLibraryPadShell.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1067564D050237B95ADA60D4 /* MusicLibraryPadShell.framework */; };
 		BCD00014D8C3F1A6458CB6B1 /* CompanionPlaybackController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95555BF709C6731FFBFD2F6 /* CompanionPlaybackController.swift */; };
@@ -22,6 +25,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		513B59016C9F21DA696C7BEB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 84290C1C10A33A75ACE85C57 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1884C707D8A244BF9F869EFB;
+			remoteInfo = MusicReadOnlyClient;
+		};
 		783B472527F82EBE860A6ECB /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 84290C1C10A33A75ACE85C57 /* Project object */;
@@ -46,6 +56,7 @@
 			dstSubfolderSpec = 10;
 			files = (
 				63B3FC43303DB7A06E27CF2D /* MusicLibraryPadShell.framework in Embed Frameworks */,
+				4A31329C9BD6D401C322EAC4 /* MusicReadOnlyClient.framework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -56,6 +67,7 @@
 		1067564D050237B95ADA60D4 /* MusicLibraryPadShell.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = MusicLibraryPadShell.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		251EBF2FA9A99EA74D8D3F4F /* CompanionPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionPreferences.swift; sourceTree = "<group>"; };
 		2C8A0A747E0BA96FCEA68942 /* SnapshotRefresh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotRefresh.swift; sourceTree = "<group>"; };
+		399FB021217BAE0F5E498E2D /* PadSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadSettingsView.swift; sourceTree = "<group>"; };
 		4920C53336EBCE7A88644BAB /* SnapshotClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotClient.swift; sourceTree = "<group>"; };
 		4B62A24938336427C3F1E85D /* SnapshotSourceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotSourceStore.swift; sourceTree = "<group>"; };
 		5640DB9CD4A8206555966A5D /* SMBRootMappings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SMBRootMappings.swift; sourceTree = "<group>"; };
@@ -81,6 +93,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B6740F106BC83E13C2C27298 /* MusicLibraryPadShell.framework in Frameworks */,
+				A23D88FD1341E0EF46B7D376 /* MusicReadOnlyClient.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -135,6 +148,7 @@
 			children = (
 				D95555BF709C6731FFBFD2F6 /* CompanionPlaybackController.swift */,
 				C2D3A5718D9655919CB9BC53 /* PadLibraryView.swift */,
+				399FB021217BAE0F5E498E2D /* PadSettingsView.swift */,
 			);
 			name = MusicLibraryPadShell;
 			path = Sources/MusicLibraryPadShell;
@@ -172,6 +186,7 @@
 			);
 			dependencies = (
 				0498B7FE931307003C9EBBFF /* PBXTargetDependency */,
+				7A7F69055A30288F5C905C04 /* PBXTargetDependency */,
 			);
 			name = MusicLibraryPad;
 			packageProductDependencies = (
@@ -262,6 +277,7 @@
 			files = (
 				BCD00014D8C3F1A6458CB6B1 /* CompanionPlaybackController.swift in Sources */,
 				973FC85CA525DDF25BC5DC8D /* PadLibraryView.swift in Sources */,
+				8571BA75869ACCEFDFB00E6C /* PadSettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -272,6 +288,11 @@
 			isa = PBXTargetDependency;
 			target = 909AA06D2186EDCD548A06E9 /* MusicLibraryPadShell */;
 			targetProxy = F022C0D514CCE540A202F108 /* PBXContainerItemProxy */;
+		};
+		7A7F69055A30288F5C905C04 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1884C707D8A244BF9F869EFB /* MusicReadOnlyClient */;
+			targetProxy = 513B59016C9F21DA696C7BEB /* PBXContainerItemProxy */;
 		};
 		8C63BFA6B8AADD8658175B65 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;

@@ -373,5 +373,9 @@ for shared playback roots. The iPad lists those roots for mapping and
 derives unnamed choices from older snapshots. The mapping store retains
 its existing format.
 
-Next review moving connection setup and device-local statistics into a
-companion Settings view, following BUILD_PLAN.md §12.14.
+The companion opens into Albums. Settings contains catalogue sharing,
+named playback-folder mappings and device-local data management. Opening
+Settings leaves the current catalogue and playback session available.
+
+Next audit the snapshot fields available for artist and artwork browsing
+under BUILD_PLAN.md §12.14, starting with album credit names.

@@ -251,12 +251,12 @@ Do these one at a time and write down the result.
 The iPad app is read-only. It can browse a verified local snapshot and play only files reachable through a device-local SMB mapping. It does not modify the Mac catalogue.
 
 1. Build and install `MusicLibraryPad` from Xcode on your iPad using your Development Team.
-2. In the iPad app, choose the NAS snapshot folder using **Choose snapshot source**.
-3. Press **Refresh snapshot**. Confirm that the app reports a verified local snapshot, shows an album count and revision, and lists your albums.
+2. Open **Settings** and select the NAS snapshot folder under **Shared Catalogue** using **Choose Sharing Folder**.
+3. Press **Refresh Snapshot**. Confirm that Settings reports a verified snapshot and catalogue revision. Press **Done** and check that Albums lists the library.
 4. Close the iPad app, disconnect from the NAS, and reopen it. Confirm the previously verified catalogue remains browseable offline.
-5. Reconnect to the NAS. Make and publish a small change on the Mac, return the iPad app to the foreground, and confirm it reports that a newer published snapshot is available.
-6. Press **Refresh snapshot** and confirm the revised album list appears. The current safe design notifies first and requires this explicit refresh; it does not silently replace the cache.
-7. In **Playback Folders**, choose the folder beside a published root name. Select its corresponding SMB folder, then open an album and play a mapped track. Older snapshots show unnamed root choices until you publish from the updated Mac app and refresh the companion.
+5. Reconnect to the NAS. Make and publish a small change on the Mac, return the iPad app to the foreground, and confirm Albums offers **Update Library**.
+6. Press **Update Library** and confirm the revised album list appears after verification.
+7. In **Settings → Playback Folders**, choose the folder beside a published root name. Select its corresponding SMB folder, then open an album and play a mapped track. Older snapshots show unnamed root choices until you publish from the updated Mac app and refresh the companion.
 8. Confirm an unmapped or disconnected root shows an error rather than trying an unsafe Mac/NAS path.
 9. Favourite an album, play a track, pause part-way through, and return later. Confirm favourites, recent plays, play counts, and resume positions remain only on that iPad after a snapshot refresh.
 
@@ -267,7 +267,7 @@ Use a disposable copy of the snapshot folder for this test.
 1. Start with an iPad that has already refreshed and can browse a valid local snapshot.
 2. On the NAS, copy the published snapshot folder to a temporary test folder.
 3. In the copied folder, modify or replace the revision JSON file without updating its manifest checksum.
-4. On iPad, choose that copied folder as the snapshot source and press **Refresh snapshot**.
+4. On iPad, open **Settings**, choose that copied folder under **Shared Catalogue**, and press **Refresh Snapshot**.
 5. Confirm refresh fails with a verification message and the prior locally verified catalogue remains browseable.
 6. Restore the normal snapshot source and refresh successfully.
 

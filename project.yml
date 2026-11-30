@@ -32,6 +32,8 @@ targets:
       - Sources/MusicLibraryPad
     dependencies:
       - target: MusicLibraryPadShell
+      - target: MusicReadOnlyClient
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.timetochilltoo.MusicLibraryPad
