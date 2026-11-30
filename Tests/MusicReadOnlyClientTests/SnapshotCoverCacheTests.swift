@@ -21,6 +21,8 @@ func reusesAndPrunesSnapshotCovers() throws {
     #expect(try fixture.client.update(from: fixture.source))
     #expect(fixture.client.localCoverData(for: first) == red)
     #expect(fixture.client.localCoverData(for: second) == green)
+    let image = try #require(fixture.client.localCoverImage(for: second))
+    #expect(image.width == 48 && image.height == 48)
 
     let notes = fixture.cache.appending(path: "SnapshotCovers-v1/notes.txt")
     try Data([7]).write(to: notes)
@@ -57,6 +59,7 @@ func repairsCurrentSnapshotCover(corruptLocal: Bool) throws {
         try FileManager.default.removeItem(at: local)
     }
     #expect(fixture.client.localCoverData(for: reference) == nil)
+    #expect(fixture.client.localCoverImage(for: reference) == nil)
     #expect(try fixture.client.localCatalogue()?.catalogueRevision == 2)
     #expect(try !fixture.client.sourceManifestIsNewer(from: fixture.source))
 

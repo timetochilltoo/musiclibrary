@@ -23,6 +23,7 @@
 		BCD00014D8C3F1A6458CB6B1 /* CompanionPlaybackController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95555BF709C6731FFBFD2F6 /* CompanionPlaybackController.swift */; };
 		C900004987B17E544FF65FCA /* SnapshotCoverCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B4831B613CD18F4EE4E0ADE /* SnapshotCoverCache.swift */; };
 		D9F18D7D054B01D1752CB785 /* ReadOnlyCatalogue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 985F4F8C651162F82D6FBB40 /* ReadOnlyCatalogue.swift */; };
+		F5DDC701EEA3123F8D810FEB /* PadAlbumCover.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8E43A902174F3F5F3043CD3 /* PadAlbumCover.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -77,6 +78,7 @@
 		8B4831B613CD18F4EE4E0ADE /* SnapshotCoverCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotCoverCache.swift; sourceTree = "<group>"; };
 		966A650DEE7F65D5BD9D30C3 /* MusicReadOnlyClient.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = MusicReadOnlyClient.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		985F4F8C651162F82D6FBB40 /* ReadOnlyCatalogue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadOnlyCatalogue.swift; sourceTree = "<group>"; };
+		A8E43A902174F3F5F3043CD3 /* PadAlbumCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadAlbumCover.swift; sourceTree = "<group>"; };
 		C2D3A5718D9655919CB9BC53 /* PadLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadLibraryView.swift; sourceTree = "<group>"; };
 		D95555BF709C6731FFBFD2F6 /* CompanionPlaybackController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionPlaybackController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -150,6 +152,7 @@
 			isa = PBXGroup;
 			children = (
 				D95555BF709C6731FFBFD2F6 /* CompanionPlaybackController.swift */,
+				A8E43A902174F3F5F3043CD3 /* PadAlbumCover.swift */,
 				C2D3A5718D9655919CB9BC53 /* PadLibraryView.swift */,
 				399FB021217BAE0F5E498E2D /* PadSettingsView.swift */,
 			);
@@ -280,6 +283,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				BCD00014D8C3F1A6458CB6B1 /* CompanionPlaybackController.swift in Sources */,
+				F5DDC701EEA3123F8D810FEB /* PadAlbumCover.swift in Sources */,
 				973FC85CA525DDF25BC5DC8D /* PadLibraryView.swift in Sources */,
 				8571BA75869ACCEFDFB00E6C /* PadSettingsView.swift in Sources */,
 			);

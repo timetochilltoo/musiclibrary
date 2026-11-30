@@ -1,3 +1,4 @@
+import CoreGraphics
 import CryptoKit
 import Foundation
 
@@ -113,6 +114,11 @@ public final class SnapshotClient {
     /// Reads only the local cache. Use off the main actor for image loading.
     public func localCoverData(for reference: SnapshotCoverReference) -> Data? {
         SnapshotCoverCache.localData(for: reference, in: cacheDirectory)
+    }
+
+    /// Decodes a verified cached JPEG without a second image decode.
+    public func localCoverImage(for reference: SnapshotCoverReference) -> CGImage? {
+        SnapshotCoverCache.localImage(for: reference, in: cacheDirectory)
     }
 
     private func readCachedCatalogue(_ manifest: ReadOnlySnapshotManifest) throws -> ReadOnlyCatalogue {

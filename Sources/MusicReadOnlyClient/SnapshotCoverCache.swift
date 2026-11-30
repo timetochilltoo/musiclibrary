@@ -32,12 +32,17 @@ enum SnapshotCoverCache {
     static func areCached(_ references: [SnapshotCoverReference], in cache: URL) -> Bool {
         if references.isEmpty { return true }
         guard let directory = try? CoverDirectory(in: cache) else { return false }
-        return references.allSatisfy { (try? directory.verifiedData(for: $0)) != nil }
+        return references.allSatisfy { (try? directory.verifiedCover(for: $0)) != nil }
     }
 
     static func localData(for reference: SnapshotCoverReference, in cache: URL) -> Data? {
         guard isValid(reference), let directory = try? CoverDirectory(in: cache) else { return nil }
-        return try? directory.verifiedData(for: reference)
+        return (try? directory.verifiedCover(for: reference))?.data
+    }
+
+    static func localImage(for reference: SnapshotCoverReference, in cache: URL) -> CGImage? {
+        guard isValid(reference), let directory = try? CoverDirectory(in: cache) else { return nil }
+        return (try? directory.verifiedCover(for: reference))?.image
     }
 
     static func activate(_ references: [SnapshotCoverReference], from source: URL, in cache: URL,
@@ -53,10 +58,10 @@ enum SnapshotCoverCache {
         // Reference preflight already bounds the aggregate allocation.
         var staged: [(SnapshotCoverReference, Data)] = []
         for reference in references {
-            if let local, (try? local.verifiedData(for: reference)) != nil { continue }
+            if let local, (try? local.verifiedCover(for: reference)) != nil { continue }
             if remote == nil { remote = try CoverDirectory(in: source) }
             guard let remote else { throw SnapshotClientError.invalidCoverData }
-            staged.append((reference, try remote.verifiedData(for: reference)))
+            staged.append((reference, try remote.verifiedCover(for: reference).data))
         }
         if local == nil { local = try CoverDirectory(in: cache, create: true) }
         guard let local else { throw SnapshotClientError.invalidCoverData }
@@ -116,7 +121,7 @@ enum SnapshotCoverCache {
 
         deinit { close(fd) }
 
-        func verifiedData(for reference: SnapshotCoverReference) throws -> Data {
+        func verifiedCover(for reference: SnapshotCoverReference) throws -> (data: Data, image: CGImage) {
             let descriptor = openat(fd, fileName(reference), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
             guard descriptor >= 0 else { throw Self.posixError() }
             let file = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
@@ -136,10 +141,10 @@ enum SnapshotCoverCache {
                   let properties = CGImageSourceCopyPropertiesAtIndex(image, 0, nil) as? [CFString: Any],
                   let width = properties[kCGImagePropertyPixelWidth] as? Int, (1...maxDimension).contains(width),
                   let height = properties[kCGImagePropertyPixelHeight] as? Int, (1...maxDimension).contains(height),
-                  CGImageSourceCreateImageAtIndex(image, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) != nil,
+                  let decoded = CGImageSourceCreateImageAtIndex(image, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
                   CGImageSourceGetStatusAtIndex(image, 0) == .statusComplete
             else { throw SnapshotClientError.invalidCoverData }
-            return data
+            return (data, decoded)
         }
 
         func install(_ data: Data, named name: String) throws -> Bool {

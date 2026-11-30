@@ -386,4 +386,7 @@ The Mac publishes selected managed front covers under the
 [companion thumbnail protocol](IMPLEMENTATION_SPEC.md#companion-cover-thumbnails).
 The companion verifies their bounded JPEG bytes before activating a
 snapshot. Manual refresh can repair the active publication's missing or
-damaged covers. The next build slice renders those covers offline.
+damaged covers. Albums and album details render verified local covers and
+use a placeholder for missing or damaged thumbnails.
+
+Next review an artwork-led companion album grid under BUILD_PLAN.md §12.14.

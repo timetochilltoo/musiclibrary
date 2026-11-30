@@ -253,7 +253,7 @@ The iPad app is read-only. It can browse a verified local snapshot and play only
 1. Build and install `MusicLibraryPad` from Xcode on your iPad using your Development Team.
 2. Open **Settings** and select the NAS snapshot folder under **Shared Catalogue** using **Choose Sharing Folder**.
 3. Press **Refresh Snapshot**. Confirm that Settings reports a verified snapshot and catalogue revision. Press **Done** and check that Albums lists the library.
-4. Close the iPad app, disconnect from the NAS, and reopen it. Confirm the previously verified catalogue remains browseable offline.
+4. Close the iPad app, disconnect from the NAS, and reopen it. Confirm the previously verified catalogue and its cached covers remain visible. Albums without a cover should show a placeholder.
 5. Reconnect to the NAS. Make and publish a small change on the Mac, return the iPad app to the foreground, and confirm Albums offers **Update Library**.
 6. Press **Update Library** and confirm the revised album list appears after verification.
 7. In **Settings → Playback Folders**, choose the folder beside a published root name. Select its corresponding SMB folder, then open an album and play a mapped track. Older snapshots show unnamed root choices until you publish from the updated Mac app and refresh the companion.

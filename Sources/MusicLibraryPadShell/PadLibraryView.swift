@@ -23,6 +23,8 @@ public struct PadLibraryView: View {
     @State private var message: String?
     @State private var isLoadingSnapshot = true
     @State private var snapshotRefresh: SnapshotRefresh
+    @State private var coverLoader: PadCoverLoader
+    @State private var coverGeneration = 0
     @State private var sourceCheck: Task<Void, Never>?
     @State private var sourceUnavailable = false
     @State private var isSavingSnapshotSource = false
@@ -36,6 +38,7 @@ public struct PadLibraryView: View {
         self.snapshotDirectory = snapshotDirectory
         client = SnapshotClient(cacheDirectory: snapshotDirectory)
         _snapshotRefresh = State(initialValue: SnapshotRefresh(cacheDirectory: snapshotDirectory))
+        _coverLoader = State(initialValue: PadCoverLoader(cacheDirectory: snapshotDirectory))
         mappingStore = SMBRootMappingStore(url: mappingStoreURL)
         sourceStore = SnapshotSourceStore(url: sourceStoreURL ?? mappingStoreURL.deletingLastPathComponent().appending(path: "snapshot-source.bookmark"))
         preferenceStore = CompanionPreferenceStore(url: preferenceStoreURL ?? mappingStoreURL.deletingLastPathComponent().appending(path: "companion-preferences.json"))
@@ -74,6 +77,7 @@ public struct PadLibraryView: View {
                 }
             }
         }
+        .environment(\.padCoverContext, PadCoverContext(loader: coverLoader, generation: coverGeneration))
         .task { if isLoadingSnapshot { await loadState() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -271,6 +275,7 @@ public struct PadLibraryView: View {
                     catalogue = verified
                     localSnapshotUpdatedAt = snapshot.verifiedAt
                 }
+                if snapshot.updated { coverGeneration += 1 }
                 updateSnapshotStatus()
                 sharingFeedback = snapshot.updated ? "Snapshot updated." : "Already using the latest verified snapshot."
                 updateAvailable = false
@@ -448,23 +453,26 @@ public struct PadAlbumRow: View {
     public init(album: ReadOnlyAlbum, isFavourite: Bool = false, playCount: Int = 0) { self.album = album; self.isFavourite = isFavourite; self.playCount = playCount }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(album.displayTitle)
-                if isFavourite { Image(systemName: "star.fill").foregroundStyle(.yellow) }
+        HStack(spacing: 12) {
+            PadAlbumCover(reference: album.coverThumbnail, size: 52)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(album.displayTitle)
+                    if isFavourite { Image(systemName: "star.fill").foregroundStyle(.yellow) }
+                }
+                if let artist = album.albumArtist, !artist.isEmpty {
+                    Text(artist).font(.subheadline).foregroundStyle(.secondary)
+                }
+                HStack(spacing: 6) {
+                    if let releaseYear = album.releaseYear { Text(String(releaseYear)) }
+                    if let rating = album.rating { Text("\(rating)★") }
+                    if album.hasCD { Text("CD") }
+                    if album.hasDigital { Text("Digital") }
+                    if playCount > 0 { Text("\(playCount) play\(playCount == 1 ? "" : "s")") }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
-            if let artist = album.albumArtist, !artist.isEmpty {
-                Text(artist).font(.subheadline).foregroundStyle(.secondary)
-            }
-            HStack(spacing: 6) {
-                if let releaseYear = album.releaseYear { Text(String(releaseYear)) }
-                if let rating = album.rating { Text("\(rating)★") }
-                if album.hasCD { Text("CD") }
-                if album.hasDigital { Text("Digital") }
-                if playCount > 0 { Text("\(playCount) play\(playCount == 1 ? "" : "s")") }
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
         }
     }
 }
@@ -508,6 +516,9 @@ public struct PadAlbumDetailView: View {
                 }
             }
             Section("Edition") {
+                PadAlbumCover(reference: album.coverThumbnail, size: 144)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
                 LabeledContent("Title", value: album.title)
                 if let artist = album.albumArtist, !artist.isEmpty { LabeledContent("Album Artist", value: artist) }
                 if let editionLabel = album.editionLabel { LabeledContent("Edition", value: editionLabel) }

@@ -4,7 +4,28 @@ Last updated: 30 November 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — companion thumbnail cache
+## Current resume — companion offline cover display
+
+Albums and album details show verified cached covers. The cover view
+loads visible thumbnails off the main actor and shares decoded images
+through a small digest-keyed cache. Missing and damaged covers use a
+placeholder. A successful refresh restarts visible cover loads even when
+it repairs the same publication. Rendering uses the device cache.
+
+The 36 focused tests, 315 Debug tests, 304 Release tests, Swift build,
+iOS Simulator build and whitespace checks passed. The disposable iPad
+Simulator exercised the Albums list offline in light and dark mode with
+valid, absent and damaged covers. A temporary launcher verified the actual
+album detail view with the same cache fixture. Logs are at
+`/private/tmp/musiclibrary-companion-cover-ui-{focused,debug,release,build,ios}.log`.
+Physical iPad and live SMB remain unverified.
+
+Next **review an artwork-led album grid for the companion** under
+BUILD_PLAN.md §12.14. Reuse the existing cover loader and preserve the
+compact list option. The latest packaged Mac app is Music Library 0.72
+build 73 with SQLite schema 17. See [the cover protocol](IMPLEMENTATION_SPEC.md#companion-cover-thumbnails).
+
+## Previous resume — companion thumbnail cache
 
 The companion decodes optional cover references and checks their digest,
 size, JPEG dimensions, and per-publication budgets. It reuses verified
