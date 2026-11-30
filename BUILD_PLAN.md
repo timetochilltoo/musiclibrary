@@ -1237,6 +1237,7 @@ After the Mac milestones stabilize, apply the same album identity and browsing h
 - Audit snapshot payload availability before promising artist/cover parity. Add backward-compatible fields/capability handling and verified managed-artwork distribution if necessary; never expose Mac absolute paths or bookmarks.
 - Publish bounded thumbnails for selected managed front covers, verify and cache them with the catalogue, then render covers from the offline cache. Follow the [companion thumbnail protocol and acceptance checks](IMPLEMENTATION_SPEC.md#companion-cover-thumbnails).
 - Verified offline covers are visible in Albums and album details. The companion shows a placeholder when a cover is unavailable.
+- Keep a compact playback bar visible across Albums and album details while a track is playing, paused, or opening. Reuse the same player for both screens and leave room below the last scrollable row. Save the usable playhead locally on pause.
 - iPad visual/device verification is a separate milestone. Do not mark it complete based on a Mac build.
 
 ### 12.15 Implementation architecture and change boundaries

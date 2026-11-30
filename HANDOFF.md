@@ -1,10 +1,31 @@
 # Music Library — Project Handoff
 
-Last updated: 30 November 2026
+Last updated: 1 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — companion album grid
+## Current resume — companion playback bar
+
+The iPad companion keeps the active track and Pause or Resume in a compact
+bar across Albums and album details. Opening progress and cancellation
+are available there too. The bar is hidden when idle and reserves space
+below the scrolling content. Both the bar and track row use the same
+playback controller and save a usable playhead locally on pause.
+
+The 29 focused tests, 317 Debug tests, 306 Release tests, Swift build,
+iOS Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-companion-player-bar-{focused,debug,release,build,ios}.log`.
+The disposable iPad Simulator showed Pause in Albums and Resume in album
+detail, with the last of 18 synthetic tracks fully visible above the bar.
+The fixture simulated playback state. Touch interaction, mapped audio and
+physical iPad playback remain unverified for this slice.
+
+Next review **adding album context to the playback bar and opening the
+playing album from it**. Use stable catalogue IDs and keep the current
+session active during navigation. The latest packaged Mac app is Music
+Library 0.72 build 73 with SQLite schema 17. See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — companion album grid
 
 The iPad Albums toolbar offers Automatic, Grid, and List. Automatic
 selects the artwork grid at regular width and the list at compact width

@@ -66,6 +66,7 @@ public struct PadLibraryView: View {
                     }
                 }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { playbackBar }
             .navigationTitle("Albums")
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
@@ -90,6 +91,7 @@ public struct PadLibraryView: View {
             }
         }
         .environment(\.padCoverContext, PadCoverContext(loader: coverLoader, generation: coverGeneration))
+        .environment(\.padShowsPlaybackBar, true)
         .task { if isLoadingSnapshot { await loadState() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -120,6 +122,15 @@ public struct PadLibraryView: View {
                 if let position { setResumePosition(position, for: trackID) }
                 if playbackRootCheck == nil { checkPlaybackRoots() }
             }
+        }
+    }
+
+    @ViewBuilder private var playbackBar: some View {
+        if playback.currentTrackID != nil || playback.openingTitle != nil {
+            PadPlaybackBar(playback: playback) { trackID, position in
+                setResumePosition(position, for: trackID)
+            }
+            .padding(.top, 8)
         }
     }
 
@@ -423,6 +434,7 @@ public struct PadLibraryView: View {
                 onSetResumePosition: { setResumePosition($1, for: $0) },
                 checkedRoots: playbackRoots
             )
+            .safeAreaInset(edge: .bottom, spacing: 0) { playbackBar }
         } label: {
             let favourite = favouriteAlbumIDs.contains(album.id)
             let playCount = playCountsByAlbumID[album.id] ?? 0
@@ -543,6 +555,7 @@ public struct PadAlbumDetailView: View {
     public let resumePosition: (String) -> TimeInterval?
     public let onSetResumePosition: (String, TimeInterval?) -> Void
     private let checkedRoots: [String: SMBRootAvailability]?
+    @Environment(\.padShowsPlaybackBar) private var showsPlaybackBar
     @State private var independentlyCheckedRoots: [String: SMBRootAvailability] = [:]
 
     public init(album: ReadOnlyAlbum, mappings: [SMBRootMapping] = [], playback: CompanionPlaybackController, isFavourite: Bool = false, onSetFavourite: @escaping (Bool) -> Void = { _ in }, onPlayed: @escaping () -> Void = {}, resumePosition: @escaping (String) -> TimeInterval? = { _ in nil }, onSetResumePosition: @escaping (String, TimeInterval?) -> Void = { _, _ in }, checkedRoots: [String: SMBRootAvailability]? = nil) {
@@ -561,7 +574,7 @@ public struct PadAlbumDetailView: View {
 
     public var body: some View {
         List {
-            if let title = playback.openingTitle {
+            if !showsPlaybackBar, let title = playback.openingTitle {
                 Section {
                     if playback.isCancellingOpening {
                         ProgressView("Finishing cancelled audio request…")
@@ -646,8 +659,7 @@ public struct PadAlbumDetailView: View {
 
     private func playOrPause(_ track: ReadOnlyTrack) {
         if playback.currentTrackID == track.id {
-            playback.togglePause()
-            if !playback.isPlaying, let position = playback.currentPosition { onSetResumePosition(track.id, position) }
+            playback.togglePause { id, position in onSetResumePosition(id, position) }
         } else {
             Task {
                 if await playback.play(

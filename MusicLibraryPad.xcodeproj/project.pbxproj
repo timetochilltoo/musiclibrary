@@ -15,6 +15,7 @@
 		4A31329C9BD6D401C322EAC4 /* MusicReadOnlyClient.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 966A650DEE7F65D5BD9D30C3 /* MusicReadOnlyClient.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		63B3FC43303DB7A06E27CF2D /* MusicLibraryPadShell.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 1067564D050237B95ADA60D4 /* MusicLibraryPadShell.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		6545B28A6A87B83078D6DAE7 /* SnapshotRefresh.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C8A0A747E0BA96FCEA68942 /* SnapshotRefresh.swift */; };
+		6D71C7ADB977E307EC5E40C1 /* PadPlaybackBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA5DC51F1E67650BBBC29FE0 /* PadPlaybackBar.swift */; };
 		777A31DBCF18118DD6810D66 /* MusicLibraryPadApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8214D0D6CE18C6FC1E82DD32 /* MusicLibraryPadApp.swift */; };
 		8571BA75869ACCEFDFB00E6C /* PadSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 399FB021217BAE0F5E498E2D /* PadSettingsView.swift */; };
 		973FC85CA525DDF25BC5DC8D /* PadLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2D3A5718D9655919CB9BC53 /* PadLibraryView.swift */; };
@@ -81,6 +82,7 @@
 		985F4F8C651162F82D6FBB40 /* ReadOnlyCatalogue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadOnlyCatalogue.swift; sourceTree = "<group>"; };
 		A8E43A902174F3F5F3043CD3 /* PadAlbumCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadAlbumCover.swift; sourceTree = "<group>"; };
 		AD41B3A307942C79CA396AD8 /* PadAlbumGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadAlbumGrid.swift; sourceTree = "<group>"; };
+		BA5DC51F1E67650BBBC29FE0 /* PadPlaybackBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadPlaybackBar.swift; sourceTree = "<group>"; };
 		C2D3A5718D9655919CB9BC53 /* PadLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadLibraryView.swift; sourceTree = "<group>"; };
 		D95555BF709C6731FFBFD2F6 /* CompanionPlaybackController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionPlaybackController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -157,6 +159,7 @@
 				A8E43A902174F3F5F3043CD3 /* PadAlbumCover.swift */,
 				AD41B3A307942C79CA396AD8 /* PadAlbumGrid.swift */,
 				C2D3A5718D9655919CB9BC53 /* PadLibraryView.swift */,
+				BA5DC51F1E67650BBBC29FE0 /* PadPlaybackBar.swift */,
 				399FB021217BAE0F5E498E2D /* PadSettingsView.swift */,
 			);
 			name = MusicLibraryPadShell;
@@ -289,6 +292,7 @@
 				F5DDC701EEA3123F8D810FEB /* PadAlbumCover.swift in Sources */,
 				11E340EEBB6FF8F82BAB90D1 /* PadAlbumGrid.swift in Sources */,
 				973FC85CA525DDF25BC5DC8D /* PadLibraryView.swift in Sources */,
+				6D71C7ADB977E307EC5E40C1 /* PadPlaybackBar.swift in Sources */,
 				8571BA75869ACCEFDFB00E6C /* PadSettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

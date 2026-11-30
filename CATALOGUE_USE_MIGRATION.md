@@ -392,5 +392,6 @@ use a placeholder for missing or damaged thumbnails.
 Albums now offers an artwork grid and a compact list. The toolbar layout
 choice is device-local, and both views browse the same verified cache.
 
-Next review keeping companion playback controls available from Albums
-while an album is playing.
+The companion playback bar follows the listener between Albums and album
+details. It shows the active track and Pause or Resume, with progress and
+cancellation during an audio open. Pausing saves the device-local playhead.

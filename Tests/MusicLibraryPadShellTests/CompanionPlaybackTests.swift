@@ -85,6 +85,42 @@ func companionPlaybackEnd(exit: PlaybackExit) async throws {
 }
 
 @MainActor
+@Test("Pausing saves the active track position and resuming leaves it alone")
+func companionPauseSavesPosition() async throws {
+    let item = track(id: "playing")
+    let roots: [String: SMBRootAvailability] = ["music": .available(FileManager.default.temporaryDirectory)]
+    var activePlayer: AVAudioPlayer?
+    let controller = CompanionPlaybackController(prepare: { _, _, _ in
+        PreparedCompanionAudio(player: try AVAudioPlayer(data: resumableWave))
+    }, start: { player in
+        activePlayer = player
+        return true
+    })
+    defer { controller.stop() }
+
+    var savedPositions: [String: TimeInterval] = [:]
+    var saveCount = 0
+    let save: (String, TimeInterval) -> Void = { id, position in
+        savedPositions[id] = position
+        saveCount += 1
+    }
+    controller.togglePause(onPaused: save)
+    #expect(saveCount == 0)
+
+    try #require(await controller.play(item, roots: roots))
+    let player = try #require(activePlayer)
+    player.currentTime = 2.5
+    controller.togglePause(onPaused: save)
+    #expect(!controller.isPlaying)
+    #expect(savedPositions == [item.id: 2.5])
+    #expect(saveCount == 1)
+
+    controller.togglePause(onPaused: save)
+    #expect(controller.isPlaying)
+    #expect(saveCount == 1)
+}
+
+@MainActor
 @Test("Slow audio startup leaves the current track active and only commits a successful open", arguments: OpenOutcome.allCases)
 func pendingCompanionAudioOpen(outcome: OpenOutcome) async throws {
     let root = FileManager.default.temporaryDirectory.appending(path: "CompanionAudio-\(UUID())")

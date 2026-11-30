@@ -113,11 +113,16 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     }
 
     public func togglePause() {
+        togglePause(onPaused: { _, _ in })
+    }
+
+    func togglePause(onPaused: (String, TimeInterval) -> Void) {
         guard let player else { return }
         if isPlaying {
             samplePosition()
             player.pause()
             isPlaying = false
+            if let currentTrackID, let currentPosition { onPaused(currentTrackID, currentPosition) }
         } else if start(player) {
             isPlaying = true
         } else {
