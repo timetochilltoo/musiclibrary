@@ -24,6 +24,7 @@ func companionPlaybackEnd(exit: PlaybackExit) async throws {
     let root = FileManager.default.temporaryDirectory
     let roots: [String: SMBRootAvailability] = ["music": .available(root)]
     let item = track(id: "playing")
+    let album = CompanionPlaybackAlbum(id: "edition", title: "Playing Album")
     var activePlayer: AVAudioPlayer?
     var allowStart = true
     let controller = CompanionPlaybackController(prepare: { _, _, position in
@@ -42,7 +43,8 @@ func companionPlaybackEnd(exit: PlaybackExit) async throws {
         controller.stop()
     }
 
-    try #require(await controller.play(item, roots: roots))
+    try #require(await controller.play(item, album: album, roots: roots))
+    #expect(controller.currentAlbum == album)
     let original = try #require(activePlayer)
     if exit != .beforeProgress {
         original.currentTime = 4.5
@@ -70,6 +72,7 @@ func companionPlaybackEnd(exit: PlaybackExit) async throws {
         : .interrupted(trackID: item.id, position: exit == .beforeProgress ? nil : 4.5)
     #expect(event == expected)
     #expect(controller.currentTrackID == nil)
+    #expect(controller.currentAlbum == nil)
     #expect(!controller.isPlaying)
     #expect((controller.errorMessage != nil) == (exit != .completed))
 
@@ -127,6 +130,8 @@ func pendingCompanionAudioOpen(outcome: OpenOutcome) async throws {
     let roots: [String: SMBRootAvailability] = ["music": .available(root)]
     let original = track(id: "current")
     let requested = track(id: "requested")
+    let originalAlbum = CompanionPlaybackAlbum(id: "first-edition", title: "Same Title")
+    let requestedAlbum = CompanionPlaybackAlbum(id: "second-edition", title: "Same Title")
     let (started, signal) = AsyncStream<Void>.makeStream()
     let (resume, release) = AsyncStream<Void>.makeStream()
     defer { release.finish() }
@@ -144,14 +149,15 @@ func pendingCompanionAudioOpen(outcome: OpenOutcome) async throws {
         starts += 1
         return true
     })
-    #expect(await controller.play(original, roots: roots))
+    #expect(await controller.play(original, album: originalAlbum, roots: roots))
     let request = Task {
-        await controller.play(requested, roots: roots) { trackID, _ in replaced.append(trackID) }
+        await controller.play(requested, album: requestedAlbum, roots: roots) { trackID, _ in replaced.append(trackID) }
     }
     for await _ in started { break }
 
     #expect(controller.openingTitle == requested.title)
     #expect(controller.currentTrackID == original.id)
+    #expect(controller.currentAlbum == originalAlbum)
     #expect(controller.isPlaying)
     #expect(!(await controller.play(requested, roots: roots)))
     #expect(starts == 1)
@@ -167,10 +173,12 @@ func pendingCompanionAudioOpen(outcome: OpenOutcome) async throws {
     #expect(controller.openingTitle == nil)
     #expect(!controller.isCancellingOpening)
     #expect(controller.currentTrackID == (outcome == .success ? requested.id : original.id))
+    #expect(controller.currentAlbum == (outcome == .success ? requestedAlbum : originalAlbum))
     #expect(starts == (outcome == .success ? 2 : 1))
     #expect(replaced == (outcome == .success ? [original.id] : []))
     #expect((controller.errorMessage != nil) == (outcome == .failure))
     controller.stop()
+    #expect(controller.currentAlbum == nil)
 }
 
 @Test("The background loader refuses a symlink to audio outside the selected root")

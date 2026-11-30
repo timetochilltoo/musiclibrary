@@ -8,10 +8,16 @@ public enum CompanionPlaybackEnd: Equatable, Sendable {
     case interrupted(trackID: String, position: TimeInterval?)
 }
 
+struct CompanionPlaybackAlbum: Equatable {
+    let id: String
+    let title: String
+}
+
 @MainActor
 public final class CompanionPlaybackController: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published public private(set) var currentTrackID: String?
     @Published public private(set) var currentTitle = "Nothing playing"
+    @Published private(set) var currentAlbum: CompanionPlaybackAlbum?
     @Published public private(set) var isPlaying = false
     @Published public private(set) var errorMessage: String?
     @Published public private(set) var openingTitle: String?
@@ -61,8 +67,17 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
         await play(track, resumingAt: position, onReplaced: onReplaced) { roots }
     }
 
+    @discardableResult
+    func play(
+        _ track: ReadOnlyTrack, album: CompanionPlaybackAlbum, roots: [String: SMBRootAvailability],
+        resumingAt position: TimeInterval? = nil, onReplaced: (String, TimeInterval?) -> Void = { _, _ in }
+    ) async -> Bool {
+        await play(track, album: album, resumingAt: position, onReplaced: onReplaced) { roots }
+    }
+
     private func play(
-        _ track: ReadOnlyTrack, resumingAt position: TimeInterval?, onReplaced: (String, TimeInterval?) -> Void,
+        _ track: ReadOnlyTrack, album: CompanionPlaybackAlbum? = nil, resumingAt position: TimeInterval?,
+        onReplaced: (String, TimeInterval?) -> Void,
         resolveRoots: () async -> [String: SMBRootAvailability]
     ) async -> Bool {
         guard openingTitle == nil, !Task.isCancelled else { return false }
@@ -93,6 +108,7 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
                 activeAudio = prepared
                 currentTrackID = track.id
                 currentTitle = track.title
+                currentAlbum = album
                 isPlaying = true
                 errorMessage = nil
                 samplePosition()
@@ -143,6 +159,7 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
         activeAudio = nil
         currentTrackID = nil
         currentTitle = "Nothing playing"
+        currentAlbum = nil
         isPlaying = false
     }
 

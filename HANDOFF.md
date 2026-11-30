@@ -4,7 +4,36 @@ Last updated: 1 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — companion playback bar
+## Current resume — playing album shortcut
+
+The iPad playback bar shows the playing album and edition under the track
+title. Tap the title area to open that edition using the same catalogue
+route as the album grid and list. The shortcut uses the stable album ID
+and works when the search or favourites filter hides the album. It
+replaces the visible album detail and preserves the Albums back route.
+When the playing album is already open or absent from the current
+snapshot, the title stays visible without a navigation affordance.
+
+The shared playback controller saves album context only after audio
+starts. The existing controller tests exercise successful replacement,
+failed and cancelled opens, distinct IDs for identical titles, and
+clearing context when playback ends.
+
+The 29 focused tests, 317 Debug tests, 306 Release tests, Swift build,
+iOS Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-playing-album-{focused,debug,release,build,ios}.log`.
+A disposable Simulator fixture invoked the shortcut action from a search
+with no matches and from another album. Both landed on the playing album
+with the Pause action still visible. The fixture simulated playback and
+invoked the action programmatically. Touch and physical iPad playback
+remain unverified for this slice.
+
+Next review **showing the playing album's verified cover in the playback
+bar**. Reuse the offline cover loader and keep the music-note fallback.
+The latest packaged Mac app is Music Library 0.72 build 73 with SQLite
+schema 17. See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — companion playback bar
 
 The iPad companion keeps the active track and Pause or Resume in a compact
 bar across Albums and album details. Opening progress and cancellation

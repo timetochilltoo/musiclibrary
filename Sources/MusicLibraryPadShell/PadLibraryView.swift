@@ -11,6 +11,7 @@ public struct PadLibraryView: View {
     @State private var updateAvailable = false
     @State private var catalogue: ReadOnlyCatalogue?
     @StateObject private var playback = CompanionPlaybackController()
+    @State private var albumPath: [String] = []
     @State private var searchText = ""
     @State private var mappings: [SMBRootMapping] = []
     @State private var playbackRoots: [String: SMBRootAvailability] = [:]
@@ -49,7 +50,7 @@ public struct PadLibraryView: View {
 
     public var body: some View {
         let settingsContent = settings
-        NavigationStack {
+        NavigationStack(path: $albumPath) {
             Group {
                 if let catalogue {
                     albumLibrary(catalogue)
@@ -66,8 +67,16 @@ public struct PadLibraryView: View {
                     }
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { playbackBar }
+            .safeAreaInset(edge: .bottom, spacing: 0) { playbackBar() }
             .navigationTitle("Albums")
+            .navigationDestination(for: String.self) { albumID in
+                if let album = album(withID: albumID) {
+                    albumDetail(album)
+                } else {
+                    ContentUnavailableView("Album Unavailable", systemImage: "music.note.list")
+                        .safeAreaInset(edge: .bottom, spacing: 0) { playbackBar() }
+                }
+            }
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     if catalogue != nil {
@@ -125,13 +134,20 @@ public struct PadLibraryView: View {
         }
     }
 
-    @ViewBuilder private var playbackBar: some View {
-        if playback.currentTrackID != nil || playback.openingTitle != nil {
-            PadPlaybackBar(playback: playback) { trackID, position in
-                setResumePosition(position, for: trackID)
-            }
-            .padding(.top, 8)
-        }
+    private func playbackBar(visibleAlbumID: String? = nil) -> some View {
+        PadPlaybackBar(
+            playback: playback,
+            visibleAlbumID: visibleAlbumID,
+            catalogueTitle: { album(withID: $0)?.displayTitle },
+            onOpenAlbum: { albumID in
+                if album(withID: albumID) != nil { albumPath = [albumID] }
+            },
+            onPaused: { setResumePosition($1, for: $0) }
+        )
+    }
+
+    private func album(withID id: String) -> ReadOnlyAlbum? {
+        catalogue?.albums.first { $0.id == id }
     }
 
     private var usesGrid: Bool {
@@ -422,20 +438,7 @@ public struct PadLibraryView: View {
     }
 
     private func albumLink(_ album: ReadOnlyAlbum, grid: Bool = false) -> some View {
-        NavigationLink {
-            PadAlbumDetailView(
-                album: album,
-                mappings: mappings,
-                playback: playback,
-                isFavourite: favouriteAlbumIDs.contains(album.id),
-                onSetFavourite: { setFavourite($0, for: album.id) },
-                onPlayed: { recordPlayed(albumID: album.id) },
-                resumePosition: { resumePositionsByTrackID[$0] },
-                onSetResumePosition: { setResumePosition($1, for: $0) },
-                checkedRoots: playbackRoots
-            )
-            .safeAreaInset(edge: .bottom, spacing: 0) { playbackBar }
-        } label: {
+        NavigationLink(value: album.id) {
             let favourite = favouriteAlbumIDs.contains(album.id)
             let playCount = playCountsByAlbumID[album.id] ?? 0
             if grid {
@@ -444,6 +447,21 @@ public struct PadLibraryView: View {
                 PadAlbumRow(album: album, isFavourite: favourite, playCount: playCount)
             }
         }
+    }
+
+    private func albumDetail(_ album: ReadOnlyAlbum) -> some View {
+        PadAlbumDetailView(
+            album: album,
+            mappings: mappings,
+            playback: playback,
+            isFavourite: favouriteAlbumIDs.contains(album.id),
+            onSetFavourite: { setFavourite($0, for: album.id) },
+            onPlayed: { recordPlayed(albumID: album.id) },
+            resumePosition: { resumePositionsByTrackID[$0] },
+            onSetResumePosition: { setResumePosition($1, for: $0) },
+            checkedRoots: playbackRoots
+        )
+        .safeAreaInset(edge: .bottom, spacing: 0) { playbackBar(visibleAlbumID: album.id) }
     }
 
     private func setFavourite(_ isFavourite: Bool, for albumID: String) {
@@ -663,7 +681,8 @@ public struct PadAlbumDetailView: View {
         } else {
             Task {
                 if await playback.play(
-                    track, roots: playbackRoots, resumingAt: resumePosition(track.id),
+                    track, album: .init(id: album.id, title: album.displayTitle),
+                    roots: playbackRoots, resumingAt: resumePosition(track.id),
                     onReplaced: { id, position in
                         if let position { onSetResumePosition(id, position) }
                     }

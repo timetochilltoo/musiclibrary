@@ -395,3 +395,5 @@ choice is device-local, and both views browse the same verified cache.
 The companion playback bar follows the listener between Albums and album
 details. It shows the active track and Pause or Resume, with progress and
 cancellation during an audio open. Pausing saves the device-local playhead.
+The bar shows the playing album and opens its details by stable catalogue
+ID, even if the Albums search or favourites filter hides it.
