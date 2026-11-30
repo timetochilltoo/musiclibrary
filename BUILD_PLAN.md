@@ -1234,6 +1234,7 @@ After the Mac milestones stabilize, apply the same album identity and browsing h
 - Move snapshot paths, revision numbers, root IDs, and local statistics into Settings/Details.
 - Keep local favourites, recent play, queue/preferences distinct from Mac catalogue data.
 - Audit snapshot payload availability before promising artist/cover parity. Add backward-compatible fields/capability handling and verified managed-artwork distribution if necessary; never expose Mac absolute paths or bookmarks.
+- Publish bounded thumbnails for selected managed front covers, verify and cache them with the catalogue, then render covers from the offline cache. Follow the [companion thumbnail protocol and acceptance checks](IMPLEMENTATION_SPEC.md#companion-cover-thumbnails).
 - iPad visual/device verification is a separate milestone. Do not mark it complete based on a Mac build.
 
 ### 12.15 Implementation architecture and change boundaries

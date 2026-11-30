@@ -4,7 +4,26 @@ Last updated: 30 November 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — companion album artist credits
+## Current resume — companion thumbnail design
+
+The [companion cover protocol](IMPLEMENTATION_SPEC.md#companion-cover-thumbnails)
+extends the existing v1 JSON with optional per-album digest and byte-count
+references. Mac publication will generate bounded JPEGs from selected
+managed front covers, verify them on the share before activation, and
+protect blobs referenced by retained snapshots. The companion will verify
+and cache the referenced bytes before switching manifests. Offline rendering
+uses the local cache and a placeholder for an unavailable cover.
+
+This was a design slice. Documentation references and whitespace were
+checked. The app continues to publish and consume the current JSON format.
+
+Next **implement Mac thumbnail capture, generation, and verified
+publication**, including retention and a disposable managed-artwork
+fixture. Companion cache adoption and rendering follow that slice.
+The latest packaged Mac app is Music Library 0.72 build 73 with SQLite
+schema 17. See [the migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — companion album artist credits
 
 The scoped v1 publication now includes an optional `albumArtist` display
 string. It reuses the Mac's batched credit query for recorded credit order

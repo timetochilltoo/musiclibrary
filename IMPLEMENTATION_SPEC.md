@@ -793,7 +793,118 @@ Native bit-perfect DSD output and DoP are deliberately deferred. They depend on 
 
 ## 14. Snapshot publication protocol
 
-### Manifest
+### Current JSON snapshot
+
+The Mac publishes `manifest.json` and a versioned `catalogue-<publication>.json`.
+The v1 manifest carries the publication sequence, catalogue revision, and
+SHA-256 of the JSON. The companion verifies the JSON and activates it by
+replacing its local manifest. The Mac retains the current publication and
+three prior payloads. Scope is derived from NAS / iPad music roots.
+
+### Companion cover thumbnails
+
+This section specifies planned behaviour. The SQLite proposal below is
+historical and does not govern this extension to the current JSON format.
+
+#### Format and limits
+
+- Add an optional `coverThumbnail` object to each published album. It
+  contains `sha256` as exactly 64 lowercase hexadecimal characters and
+  `byteCount` as a positive integer. The catalogue checksum covers this
+  reference. Keep the v1 envelope and existing JSON schema number.
+- Derive the filename from the digest. Store JPEG bytes as
+  `SnapshotCovers-v1/<sha256>.jpg` beside the published catalogue and in the
+  companion cache. The wire object carries no paths or filenames.
+- Use a maximum of 320 pixels on either edge and 64 KiB per JPEG. Cap each
+  catalogue at 64 MiB of unique thumbnail bytes and 4,096 distinct
+  thumbnails. Identical bytes share a file. When a new thumbnail exceeds a
+  limit, omit its reference and keep publishing the remaining catalogue.
+- Existing clients ignore the optional field. The updated client reads
+  earlier catalogues and unillustrated albums through the same code path.
+
+#### Mac capture and publication
+
+1. Under the existing transfer queue and catalogue admission, capture the
+   publication JSON, revision, and selected front-cover paths for its
+   included album IDs in one database actor call. Keep the paths in memory
+   on the Mac. Resolve only regular files inside the managed artwork store.
+   Skip missing files, symlinks, unmanaged legacy covers, and back covers.
+2. While admission still protects the managed artwork tree from restore
+   and reset, stage thumbnails locally on a background worker. Use an
+   Image I/O downsample, apply the source orientation, and encode a new
+   JPEG from pixels without copying source metadata. Start with an encoded
+   input limit of 32 MiB and a source pixel limit of 64 million. Read
+   bounded input and check dimensions before decode. Unsupported or
+   oversized source images yield no cover reference.
+3. Process album IDs in stable order. Deduplicate staged files by the
+   SHA-256 of the generated JPEG and apply the publication budget to
+   unique files. Release catalogue admission after local staging
+   completes. Keep the transfer queue through the shared-folder write.
+4. Verify existing shared blobs before reuse. Stage missing blobs beside
+   their final destination and verify size and hash before atomic
+   install. A corrupt regular blob in the dedicated directory may be
+   atomically repaired with bytes matching its name. Refuse unsafe
+   destination entries. Publish the catalogue JSON after its referenced
+   blobs are ready, then switch the manifest last. A failed share write
+   leaves the previous manifest active.
+5. Determine publication identity from the final JSON, including cover
+   references. A changed thumbnail can advance publication order at the
+   same SQLite revision. Identical metadata and thumbnail bytes can reuse
+   the current publication.
+6. After successful activation and normal catalogue retention, protect
+   the union of thumbnail digests referenced by the active and retained
+   catalogue payloads. Skip thumbnail pruning if any retained payload
+   cannot be read or its cover references cannot be validated. Prune
+   only unreferenced canonical regular files inside the dedicated
+   directory. Avoid following symlinks during reads, installation or
+   cleanup. Unfinished transfers may leave unreferenced blobs for a
+   later successful cleanup.
+
+#### Companion refresh and offline use
+
+1. Verify the manifest and catalogue JSON first. Validate digest syntax,
+   declared byte counts, and the unique-file and total-byte budgets before
+   reading thumbnails. Reject inconsistent references to the same digest.
+2. For each unique reference, reuse a verified local blob or stage the
+   shared file off the main actor. Read at most the declared byte count
+   plus one byte, require exact size and SHA-256, and validate the JPEG
+   and its dimensions before atomic cache install. Use the existing
+   security-scoped source lease through refresh. Release staging on
+   failure and preserve blobs referenced by the previous active cache.
+3. Switch the local active manifest only after all referenced thumbnails
+   are ready. Keep the previous verified catalogue and its covers on
+   failure, including if retained remote files disappear during refresh.
+   A manual refresh of the current publication checks its cover set so
+   missing or corrupt local thumbnails can be repaired. Pruning starts
+   after successful activation and preserves the new active cover set.
+4. Open the verified local catalogue at launch independently of cover
+   loading. Visible album rows and detail request their cover from the
+   local cache. Use bounded background reads and decode, with a small
+   digest-keyed decoded-image cache. A missing or corrupt local cover
+   uses the same placeholder as an album with no reference. Artwork
+   rendering makes no request to the sharing folder.
+
+#### Implementation and acceptance
+
+1. Implement Mac capture, bounded thumbnail generation, publication, and
+   retention. Use a disposable catalogue with selected, legacy, missing,
+   oversized, duplicate, and Mac-only artwork. Check orientation, privacy,
+   repeated publication, a changed cover at the same catalogue revision,
+   and a failed write before activation.
+2. Implement companion verification, reuse, repair, and cleanup. Cover
+   old snapshots, corrupt or missing source covers, invalid dimensions
+   and lengths, unsafe entries, retention of shared digests, and
+   same-publication repair. Test the Mac-produced wire format against the
+   real companion decoder.
+3. Render the cached covers in album rows and detail. Verify on a
+   disposable iPad Simulator with the share unavailable, including an
+   album with no cover and a cache with a damaged cover. Use the regular
+   build and test checks. Track physical iPad and live SMB checks
+   separately.
+
+### Original SQLite proposal
+
+#### Manifest
 
 Publish `catalogue-manifest.json` similar to:
 
@@ -810,7 +921,7 @@ Publish `catalogue-manifest.json` similar to:
 }
 ```
 
-### Mac publish algorithm
+#### Mac publish algorithm
 
 1. Refuse to publish while a migration is incomplete.
 2. Use SQLite's online-backup API to produce a consistent local temporary snapshot; never copy the live database file directly.
@@ -827,7 +938,7 @@ Publish `catalogue-manifest.json` similar to:
 
 Publishing is available explicitly and automatically. Automatic publishing runs after a debounced successful catalogue change and on orderly app quit, but it must never block quitting indefinitely. Coalesce repeated writes into one publication and surface a non-blocking error if the NAS is unavailable.
 
-### Read-only client algorithm
+#### Read-only client algorithm
 
 1. Open the last verified local snapshot immediately so launch does not depend on the NAS.
 2. Check the manifest's SMB modification date in the background. If it is not newer than the device's recorded manifest date, stop without downloading it.
