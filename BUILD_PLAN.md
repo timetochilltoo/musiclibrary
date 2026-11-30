@@ -400,6 +400,10 @@ Companion playback opens and prepares audio in the background. While a
 track opens, browsing and the current track remain available. Cancelling
 prevents the requested track from playing after the open returns.
 
+When the companion player reports an interruption, the app keeps the last
+usable playhead for retry and rechecks playback folders. A completed track
+clears its saved position on the iPad.
+
 Store more than an absolute path:
 
 - storage-root ID plus relative path;

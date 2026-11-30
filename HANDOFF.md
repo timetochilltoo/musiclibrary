@@ -4,7 +4,33 @@ Last updated: 30 November 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — companion background audio opening
+## Current resume — companion playback interruption recovery
+
+The companion samples the active playhead in memory. Decode errors,
+unsuccessful completion, and a failed resume retire the player and report
+the last usable position. The Pad shell records it in device-local
+preferences and checks playback folders again. An interruption before a
+usable sample leaves the prior saved position available. A successful
+completion clears the track's position. Near-end positions remain usable
+as long as they are before the track's duration.
+
+The silent WAV regression drives both AVAudioPlayer end callbacks,
+simulates a reset playhead and failed resume, retries the saved position,
+and verifies that retired-player callbacks leave the retry active. The
+fixture simulates reported failures. Physical iPad playback, live SMB
+disconnects and silent stalls remain unverified.
+
+The 21 focused tests, 305 Debug tests, 294 Release tests, Swift build, iOS
+Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-companion-playback-interruption-{focused,debug,release,build,ios}.log`.
+
+Next review **published playback root names and the companion root picker**
+against BUILD_PLAN.md §12.14. Audit which fields the published snapshot
+already contains before changing its contract. The latest packaged Mac app
+is Music Library 0.72 build 73 with SQLite schema 17.
+See [the migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — companion background audio opening
 
 `CompanionPlaybackController` now opens and prepares mapped audio on a
 serial background queue. The Pad shell shows the pending track and offers

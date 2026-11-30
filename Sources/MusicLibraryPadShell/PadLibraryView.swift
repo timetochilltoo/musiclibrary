@@ -179,6 +179,15 @@ public struct PadLibraryView: View {
                 Text("This affects only this iPad. Playback activity, snapshots, SMB mappings, and the Mac catalogue will remain unchanged.")
             }
         }
+        .onReceive(playback.playbackEnded) { end in
+            switch end {
+            case .completed(let trackID):
+                setResumePosition(nil, for: trackID)
+            case .interrupted(let trackID, let position):
+                if let position { setResumePosition(position, for: trackID) }
+                if playbackRootCheck == nil { checkPlaybackRoots() }
+            }
+        }
     }
 
     private func loadState() async {
@@ -449,8 +458,8 @@ public struct PadLibraryView: View {
     }
 
     private func persistCurrentResumePosition() {
-        guard let trackID = playback.currentTrackID else { return }
-        setResumePosition(playback.currentPosition, for: trackID)
+        guard let trackID = playback.currentTrackID, let position = playback.currentPosition else { return }
+        setResumePosition(position, for: trackID)
     }
 }
 
@@ -590,11 +599,14 @@ public struct PadAlbumDetailView: View {
     private func playOrPause(_ track: ReadOnlyTrack) {
         if playback.currentTrackID == track.id {
             playback.togglePause()
-            if !playback.isPlaying { onSetResumePosition(track.id, playback.currentPosition) }
+            if !playback.isPlaying, let position = playback.currentPosition { onSetResumePosition(track.id, position) }
         } else {
             Task {
                 if await playback.play(
-                    track, roots: playbackRoots, resumingAt: resumePosition(track.id), onReplaced: onSetResumePosition
+                    track, roots: playbackRoots, resumingAt: resumePosition(track.id),
+                    onReplaced: { id, position in
+                        if let position { onSetResumePosition(id, position) }
+                    }
                 ) {
                     onPlayed()
                 }

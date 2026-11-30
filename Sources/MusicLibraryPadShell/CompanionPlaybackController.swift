@@ -1,6 +1,12 @@
 import AVFoundation
+import Combine
 import Foundation
 import MusicReadOnlyClient
+
+public enum CompanionPlaybackEnd: Equatable, Sendable {
+    case completed(trackID: String)
+    case interrupted(trackID: String, position: TimeInterval?)
+}
 
 @MainActor
 public final class CompanionPlaybackController: NSObject, ObservableObject, AVAudioPlayerDelegate {
@@ -13,7 +19,10 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
 
     private let prepare: CompanionAudioPreparation
     private let start: (AVAudioPlayer) -> Bool
+    private let ended = PassthroughSubject<CompanionPlaybackEnd, Never>()
     private var activeAudio: PreparedCompanionAudio?
+    private var lastUsablePosition: TimeInterval?
+    private var positionSampler: Task<Void, Never>?
     private var player: AVAudioPlayer? { activeAudio?.player }
 
     public override convenience init() {
@@ -26,7 +35,16 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
         super.init()
     }
 
-    public var currentPosition: TimeInterval? { player?.currentTime }
+    deinit { positionSampler?.cancel() }
+
+    public var playbackEnded: AnyPublisher<CompanionPlaybackEnd, Never> { ended.eraseToAnyPublisher() }
+
+    public var currentPosition: TimeInterval? {
+        guard let player else { return nil }
+        let position = player.currentTime
+        guard position.isFinite, position > 0, position < player.duration else { return lastUsablePosition }
+        return max(position, lastUsablePosition ?? 0)
+    }
 
     @discardableResult
     public func play(_ track: ReadOnlyTrack, mappings: [SMBRootMapping], resumingAt position: TimeInterval? = nil) async -> Bool {
@@ -77,6 +95,8 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
                 currentTitle = track.title
                 isPlaying = true
                 errorMessage = nil
+                samplePosition()
+                startPositionSampling()
                 if let previousTrack { onReplaced(previousTrack, previousPosition) }
                 return true
             } catch {
@@ -94,12 +114,14 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
 
     public func togglePause() {
         guard let player else { return }
-        if player.isPlaying {
+        if isPlaying {
+            samplePosition()
             player.pause()
             isPlaying = false
+        } else if start(player) {
+            isPlaying = true
         } else {
-            isPlaying = player.play()
-            if !isPlaying { errorMessage = "The mapped audio file could not resume playing." }
+            finishPlayback(playerID: ObjectIdentifier(player), completed: false)
         }
     }
 
@@ -109,6 +131,9 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     }
 
     private func stopActiveAudio() {
+        positionSampler?.cancel()
+        positionSampler = nil
+        lastUsablePosition = nil
         player?.stop()
         activeAudio = nil
         currentTrackID = nil
@@ -118,11 +143,45 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
 
     public func dismissError() { errorMessage = nil }
 
+    private func startPositionSampling() {
+        positionSampler = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(1)) }
+                catch { return }
+                guard let self, !Task.isCancelled else { return }
+                self.samplePosition()
+            }
+        }
+    }
+
+    func samplePosition() {
+        if isPlaying { lastUsablePosition = currentPosition }
+    }
+
     nonisolated public func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        let finishedID = ObjectIdentifier(player)
+        enqueuePlaybackEnd(for: player, completed: flag)
+    }
+
+    nonisolated public func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) {
+        enqueuePlaybackEnd(for: player, completed: false)
+    }
+
+    nonisolated private func enqueuePlaybackEnd(for player: AVAudioPlayer, completed: Bool) {
+        let playerID = ObjectIdentifier(player)
         Task { @MainActor [weak self] in
-            guard let self, let player = self.player, ObjectIdentifier(player) == finishedID else { return }
-            self.stopActiveAudio()
+            self?.finishPlayback(playerID: playerID, completed: completed)
+        }
+    }
+
+    func finishPlayback(playerID: ObjectIdentifier, completed: Bool) {
+        guard let player, ObjectIdentifier(player) == playerID, let trackID = currentTrackID else { return }
+        let position = completed ? nil : currentPosition
+        stopActiveAudio()
+        if completed {
+            ended.send(.completed(trackID: trackID))
+        } else {
+            errorMessage = "Playback stopped before the track ended. Check the playback folder and try again."
+            ended.send(.interrupted(trackID: trackID, position: position))
         }
     }
 }
@@ -163,7 +222,7 @@ final class PreparedCompanionAudio: @unchecked Sendable {
             throw CocoaError(.fileReadUnknown, userInfo: [NSURLErrorKey: url])
         }
         let player = try AVAudioPlayer(contentsOf: url)
-        if let position, position > 0, position < player.duration - 3 { player.currentTime = position }
+        if let position, position.isFinite, position > 0, position < player.duration { player.currentTime = position }
         guard player.prepareToPlay() else {
             throw CocoaError(.fileReadUnknown, userInfo: [NSURLErrorKey: url])
         }

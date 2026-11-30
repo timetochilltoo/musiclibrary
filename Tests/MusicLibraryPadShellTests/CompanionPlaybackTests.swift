@@ -10,6 +10,80 @@ enum OpenOutcome: CaseIterable, Sendable {
     case cancelled
 }
 
+enum PlaybackExit: CaseIterable, Sendable {
+    case decodeError
+    case beforeProgress
+    case unsuccessfulFinish
+    case failedResume
+    case completed
+}
+
+@MainActor
+@Test("Companion playback reports the last usable position after an interruption", arguments: PlaybackExit.allCases)
+func companionPlaybackEnd(exit: PlaybackExit) async throws {
+    let root = FileManager.default.temporaryDirectory
+    let roots: [String: SMBRootAvailability] = ["music": .available(root)]
+    let item = track(id: "playing")
+    var activePlayer: AVAudioPlayer?
+    var allowStart = true
+    let controller = CompanionPlaybackController(prepare: { _, _, position in
+        let player = try AVAudioPlayer(data: resumableWave)
+        if let position { player.currentTime = position }
+        return PreparedCompanionAudio(player: player)
+    }, start: { player in
+        activePlayer = player
+        return allowStart
+    })
+    let (events, stream) = AsyncStream<CompanionPlaybackEnd>.makeStream()
+    let subscription = controller.playbackEnded.sink { stream.yield($0) }
+    defer {
+        subscription.cancel()
+        stream.finish()
+        controller.stop()
+    }
+
+    try #require(await controller.play(item, roots: roots))
+    let original = try #require(activePlayer)
+    if exit != .beforeProgress {
+        original.currentTime = 4.5
+        controller.samplePosition()
+        original.currentTime = 0
+    }
+
+    switch exit {
+    case .decodeError, .beforeProgress:
+        controller.audioPlayerDecodeErrorDidOccur(original, error: CocoaError(.fileReadUnknown))
+    case .unsuccessfulFinish:
+        controller.audioPlayerDidFinishPlaying(original, successfully: false)
+    case .failedResume:
+        controller.togglePause()
+        allowStart = false
+        controller.togglePause()
+    case .completed:
+        controller.audioPlayerDidFinishPlaying(original, successfully: true)
+    }
+
+    var iterator = events.makeAsyncIterator()
+    let event = await iterator.next()
+    let expected: CompanionPlaybackEnd = exit == .completed
+        ? .completed(trackID: item.id)
+        : .interrupted(trackID: item.id, position: exit == .beforeProgress ? nil : 4.5)
+    #expect(event == expected)
+    #expect(controller.currentTrackID == nil)
+    #expect(!controller.isPlaying)
+    #expect((controller.errorMessage != nil) == (exit != .completed))
+
+    if case .interrupted(_, let position) = event {
+        allowStart = true
+        #expect(await controller.play(item, roots: roots, resumingAt: position))
+        #expect(controller.currentPosition == position)
+        // A duplicate callback from the retired player must leave the retry active.
+        controller.finishPlayback(playerID: ObjectIdentifier(original), completed: false)
+        #expect(controller.isPlaying)
+        #expect(controller.errorMessage == nil)
+    }
+}
+
 @MainActor
 @Test("Slow audio startup leaves the current track active and only commits a successful open", arguments: OpenOutcome.allCases)
 func pendingCompanionAudioOpen(outcome: OpenOutcome) async throws {
@@ -90,3 +164,10 @@ private let silentWave = Data([
     16, 0, 0, 0, 1, 0, 1, 0, 64, 31, 0, 0, 128, 62, 0, 0,
     2, 0, 16, 0, 100, 97, 116, 97, 2, 0, 0, 0, 0, 0
 ])
+
+// Six seconds of silent PCM for testing positions near the end of a track.
+private let resumableWave = Data([
+    82, 73, 70, 70, 36, 119, 1, 0, 87, 65, 86, 69, 102, 109, 116, 32,
+    16, 0, 0, 0, 1, 0, 1, 0, 64, 31, 0, 0, 128, 62, 0, 0,
+    2, 0, 16, 0, 100, 97, 116, 97, 0, 119, 1, 0
+]) + Data(repeating: 0, count: 96_000)

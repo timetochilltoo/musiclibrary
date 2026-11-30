@@ -364,5 +364,9 @@ in-flight open leaves the current track in place, and cancelled or failed
 opens never become active. The worker releases scoped access when its
 discarded result is released.
 
-Next review companion playback error and resume behaviour when an active
-audio file stops decoding after a mapped folder disconnects.
+Companion audio interruptions preserve the last usable local playhead for
+retry and trigger a playback-folder check. A successful completion clears
+the saved position. The listener's catalogue remains read-only.
+
+Next review the snapshot fields available for selecting published playback
+roots by name, following the iPad setup plan in BUILD_PLAN.md §12.14.
