@@ -10,6 +10,8 @@ public struct PadLibraryView: View {
     @StateObject private var playback = CompanionPlaybackController()
     @State private var searchText = ""
     @State private var mappings: [SMBRootMapping] = []
+    @State private var playbackRoots: [String: SMBRootAvailability] = [:]
+    @State private var playbackRootCheck: Task<Void, Never>?
     @State private var sourceDirectory: URL?
     @State private var favouriteAlbumIDs: Set<String> = []
     @State private var recentlyPlayedAlbumIDs: [String] = []
@@ -120,10 +122,17 @@ public struct PadLibraryView: View {
                         VStack(alignment: .leading) {
                             Text(mapping.publishedRootID)
                             Text(mapping.localURL.path).font(.caption).foregroundStyle(.secondary)
+                            Text(playbackRootStatus(mapping.publishedRootID))
+                                .font(.caption).foregroundStyle(.secondary)
                         }
                     }.onDelete(perform: removeMappings)
                     TextField("Published root ID", text: $rootID)
                     Button("Choose SMB root") { isSelectingSMBRoot = true }.disabled(rootID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if !mappings.isEmpty {
+                        Button("Check Playback Folders") { checkPlaybackRoots() }
+                            .disabled(playbackRootCheck != nil)
+                        if playbackRootCheck != nil { ProgressView("Checking playback folders…") }
+                    }
                 }
             }
             .navigationTitle("Music Library")
@@ -141,7 +150,10 @@ public struct PadLibraryView: View {
             }
             .task { if isLoadingSnapshot { await loadState() } }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { checkForNewerSource() }
+                if phase == .active {
+                    checkForNewerSource()
+                    if playbackRootCheck == nil { checkPlaybackRoots() }
+                }
                 else { persistCurrentResumePosition() }
             }
             .fileImporter(isPresented: $isSelectingSnapshotSource, allowedContentTypes: [.folder]) { result in
@@ -171,6 +183,7 @@ public struct PadLibraryView: View {
 
     private func loadState() async {
         mappings = (try? mappingStore.mappings()) ?? []
+        checkPlaybackRoots(reset: true)
         do { favouriteAlbumIDs = try preferenceStore.favouriteAlbumIDs() }
         catch { message = "Could not load device-local favourites: \(error.localizedDescription)" }
         do { recentlyPlayedAlbumIDs = try preferenceStore.recentlyPlayedAlbumIDs() }
@@ -245,6 +258,7 @@ public struct PadLibraryView: View {
             try mappingStore.set(publishedRootID: rootID.trimmingCharacters(in: .whitespacesAndNewlines), selectedDirectory: directory)
             rootID = ""
             mappings = try mappingStore.mappings()
+            checkPlaybackRoots(reset: true)
         } catch { message = "Could not save SMB root: \(error.localizedDescription)" }
     }
 
@@ -273,7 +287,34 @@ public struct PadLibraryView: View {
         do {
             for offset in offsets { try mappingStore.remove(publishedRootID: mappings[offset].publishedRootID) }
             mappings = try mappingStore.mappings()
+            checkPlaybackRoots(reset: true)
         } catch { message = "Could not remove SMB root: \(error.localizedDescription)" }
+    }
+
+    private func playbackRootStatus(_ id: String) -> String {
+        switch playbackRoots[id] {
+        case .available: "Available"
+        case .offline: "Offline · Reconnect or choose the folder again"
+        case .checking, nil: "Checking…"
+        }
+    }
+
+    private func checkPlaybackRoots(reset: Bool = false) {
+        playbackRootCheck?.cancel()
+        playbackRootCheck = nil
+        if reset {
+            playbackRoots = Dictionary(mappings.map { ($0.publishedRootID, .checking) }, uniquingKeysWith: { first, _ in first })
+        }
+        guard !mappings.isEmpty else { return }
+        let savedMappings = mappings
+        playbackRootCheck = Task {
+            let roots = await Task.detached(priority: .utility) {
+                SMBRootMapping.checkAvailability(of: savedMappings)
+            }.value
+            guard !Task.isCancelled else { return }
+            playbackRoots = roots
+            playbackRootCheck = nil
+        }
     }
 
     private func checkForNewerSource() {
@@ -338,7 +379,8 @@ public struct PadLibraryView: View {
                 onSetFavourite: { setFavourite($0, for: album.id) },
                 onPlayed: { recordPlayed(albumID: album.id) },
                 resumePosition: { resumePositionsByTrackID[$0] },
-                onSetResumePosition: { setResumePosition($1, for: $0) }
+                onSetResumePosition: { setResumePosition($1, for: $0) },
+                checkedRoots: playbackRoots
             )
         } label: {
             PadAlbumRow(album: album, isFavourite: favouriteAlbumIDs.contains(album.id), playCount: playCountsByAlbumID[album.id] ?? 0)
@@ -447,8 +489,10 @@ public struct PadAlbumDetailView: View {
     public let onPlayed: () -> Void
     public let resumePosition: (String) -> TimeInterval?
     public let onSetResumePosition: (String, TimeInterval?) -> Void
+    private let checkedRoots: [String: SMBRootAvailability]?
+    @State private var independentlyCheckedRoots: [String: SMBRootAvailability] = [:]
 
-    public init(album: ReadOnlyAlbum, mappings: [SMBRootMapping] = [], playback: CompanionPlaybackController, isFavourite: Bool = false, onSetFavourite: @escaping (Bool) -> Void = { _ in }, onPlayed: @escaping () -> Void = {}, resumePosition: @escaping (String) -> TimeInterval? = { _ in nil }, onSetResumePosition: @escaping (String, TimeInterval?) -> Void = { _, _ in }) {
+    public init(album: ReadOnlyAlbum, mappings: [SMBRootMapping] = [], playback: CompanionPlaybackController, isFavourite: Bool = false, onSetFavourite: @escaping (Bool) -> Void = { _ in }, onPlayed: @escaping () -> Void = {}, resumePosition: @escaping (String) -> TimeInterval? = { _ in nil }, onSetResumePosition: @escaping (String, TimeInterval?) -> Void = { _, _ in }, checkedRoots: [String: SMBRootAvailability]? = nil) {
         self.album = album
         self.mappings = mappings
         self.playback = playback
@@ -457,7 +501,10 @@ public struct PadAlbumDetailView: View {
         self.onPlayed = onPlayed
         self.resumePosition = resumePosition
         self.onSetResumePosition = onSetResumePosition
+        self.checkedRoots = checkedRoots
     }
+
+    private var playbackRoots: [String: SMBRootAvailability] { checkedRoots ?? independentlyCheckedRoots }
 
     public var body: some View {
         List {
@@ -476,6 +523,9 @@ public struct PadAlbumDetailView: View {
                 ForEach(album.discs) { disc in
                     Section(disc.title ?? "Disc \(disc.number)") {
                         ForEach(disc.tracks) { track in
+                            let resolutions = track.assets.map { $0.resolve(using: playbackRoots) }
+                            let ready = resolutions.first { if case .mapped = $0 { true } else { false } }
+                            let canPause = playback.currentTrackID == track.id && playback.isPlaying
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
                                     Text("\(track.number). \(track.title)")
@@ -484,9 +534,9 @@ public struct PadAlbumDetailView: View {
                                     Button(playbackLabel(for: track)) {
                                         playOrPause(track)
                                     }
-                                    .disabled(track.playableURL(using: mappings) == nil)
+                                    .disabled(ready == nil && !canPause)
                                 }
-                                Text(assetStatus(for: track))
+                                Text(assetStatus(ready ?? resolutions.first))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -496,6 +546,14 @@ public struct PadAlbumDetailView: View {
             }
         }
         .navigationTitle(album.displayTitle)
+        .task(id: mappings) {
+            guard checkedRoots == nil else { return }
+            let savedMappings = mappings
+            let roots = await Task.detached(priority: .utility) {
+                SMBRootMapping.checkAvailability(of: savedMappings)
+            }.value
+            if !Task.isCancelled { independentlyCheckedRoots = roots }
+        }
         .toolbar {
             Button(isFavourite ? "Remove Favourite" : "Add Favourite", systemImage: isFavourite ? "star.fill" : "star") {
                 onSetFavourite(!isFavourite)
@@ -503,11 +561,13 @@ public struct PadAlbumDetailView: View {
         }
     }
 
-    private func assetStatus(for track: ReadOnlyTrack) -> String {
-        guard let asset = track.assets.first else { return "No digital file catalogued" }
-        return switch asset.resolve(using: mappings) {
-        case .mapped: "SMB root mapped"
+    private func assetStatus(_ resolution: ReadOnlyAssetResolution?) -> String {
+        guard let resolution else { return "No digital file catalogued" }
+        return switch resolution {
+        case .mapped: "Playback folder available"
         case .unmappedRoot: "SMB root is not mapped on this device"
+        case .checkingRoot: "Checking playback folder…"
+        case .offlineRoot: "Playback folder offline"
         case .unavailable(let state): "Digital file unavailable (\(state))"
         case .unsafeRelativePath: "Unsafe published path refused"
         }
@@ -524,7 +584,7 @@ public struct PadAlbumDetailView: View {
         }
         else {
             if let currentTrackID = playback.currentTrackID { onSetResumePosition(currentTrackID, playback.currentPosition) }
-            if playback.play(track, mappings: mappings, resumingAt: resumePosition(track.id)) { onPlayed() }
+            if playback.play(track, roots: playbackRoots, resumingAt: resumePosition(track.id)) { onPlayed() }
         }
     }
 }

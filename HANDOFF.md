@@ -4,7 +4,29 @@ Last updated: 30 November 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — companion saved sharing folder recovery
+## Current resume — companion playback folder availability
+
+The Pad shell checks saved playback folders in the background on launch,
+foreground entry, and through **Check Playback Folders**. Offline and
+unmapped roots are distinguishable in album detail, and an unavailable
+folder keeps its saved mapping. Playback opens eligible assets through the
+resolved root and retains security-scoped access until player teardown.
+
+The disposable WAV fixture covers an unreadable bookmark, a removed
+bookmarked folder, reconnecting a legacy path, and selecting a replacement
+bookmark. Checks re-read filesystem availability each time to avoid stale
+URL resource values. The fixture verifies mapping preservation and the
+resolved audio bytes. The 26 focused tests, 302 Debug tests, 291 Release
+tests, Swift build, iOS Simulator build and whitespace checks passed.
+Logs are at `/private/tmp/musiclibrary-companion-playback-roots-{focused,debug,release,build,ios}.log`.
+Live SMB playback and physical iPad access remain unverified.
+
+Next review **companion playback startup responsiveness when opening and
+preparing an audio file from a slow mapped root**. The latest packaged Mac
+app is Music Library 0.72 build 73 with SQLite schema 17.
+See [the migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — companion saved sharing folder recovery
 
 The Pad shell opens its verified local catalogue before resolving the saved
 sharing folder on a background task. If the folder is unavailable or its

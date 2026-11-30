@@ -71,6 +71,59 @@ func smbMappings() throws {
     let file = FileManager.default.temporaryDirectory.appending(path: "mappings-\(UUID().uuidString).json"); defer { try? FileManager.default.removeItem(at: file) }; let store = SMBRootMappingStore(url: file); try store.set(.init(publishedRootID: "root-a", localURL: URL(fileURLWithPath: "/Volumes/Music"))); try store.set(.init(publishedRootID: "root-a", localURL: URL(fileURLWithPath: "/Volumes/NewMusic"))); #expect(try store.mappings().map(\.localURL.path) == ["/Volumes/NewMusic"])
 }
 
+@Test("Playback root checks preserve offline mappings and recover when the folder is reachable again")
+func rechecksOfflinePlaybackRoot() throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: "PlaybackRoot-\(UUID())")
+    let files = FileManager.default
+    defer { try? files.removeItem(at: root) }
+    let folder = root.appending(path: "Audio", directoryHint: .isDirectory)
+    let audio = folder.appending(path: "Tone.wav")
+    let persisted = root.appending(path: "mappings.json")
+    let store = SMBRootMappingStore(url: persisted)
+    try files.createDirectory(at: folder, withIntermediateDirectories: true)
+    // One silent 16-bit PCM sample, 8 kHz, mono.
+    let waveform = Data([
+        82, 73, 70, 70, 38, 0, 0, 0, 87, 65, 86, 69, 102, 109, 116, 32,
+        16, 0, 0, 0, 1, 0, 1, 0, 64, 31, 0, 0, 128, 62, 0, 0,
+        2, 0, 16, 0, 100, 97, 116, 97, 2, 0, 0, 0, 0, 0
+    ])
+    try waveform.write(to: audio)
+    try store.set(.init(publishedRootID: "legacy", localURL: folder))
+    try store.set(publishedRootID: "bookmarked", selectedDirectory: folder)
+    try store.set(.init(publishedRootID: "bad", localURL: folder, bookmarkData: Data([0])))
+    let savedBytes = try Data(contentsOf: persisted)
+    let savedMappings = try SMBRootMappingStore(url: persisted).mappings()
+    let track = ReadOnlyDigitalAsset(storageRootID: "bookmarked", relativePath: "Tone.wav", availability: "available")
+    #expect(track.resolve(using: ["bookmarked": .checking]) == .checkingRoot)
+    let available = SMBRootMapping.checkAvailability(of: savedMappings)
+    guard case .mapped(let located) = track.resolve(using: available) else {
+        Issue.record("Expected the bookmarked audio path")
+        return
+    }
+    #expect(try Data(contentsOf: located) == waveform)
+    #expect(available["bad"] == .offline)
+
+    try files.removeItem(at: folder)
+    let offline = SMBRootMapping.checkAvailability(of: savedMappings)
+    #expect(track.resolve(using: offline) == .offlineRoot)
+    #expect(offline["legacy"] == .offline)
+    #expect(try Data(contentsOf: persisted) == savedBytes)
+
+    try files.createDirectory(at: folder, withIntermediateDirectories: false)
+    try waveform.write(to: audio)
+    let reconnected = SMBRootMapping.checkAvailability(of: savedMappings)
+    #expect(reconnected["legacy"] == .available(folder))
+    let disconnectedBookmark = try #require(savedMappings.first { $0.publishedRootID == "bookmarked" })
+    #expect(try SMBRootMappingStore(url: persisted).mappings().contains(disconnectedBookmark))
+    try store.set(publishedRootID: "bookmarked", selectedDirectory: folder)
+    let reselected = SMBRootMapping.checkAvailability(of: try store.mappings())
+    if case .mapped(let accessible) = track.resolve(using: reselected) {
+        #expect(try Data(contentsOf: accessible) == waveform)
+    } else {
+        Issue.record("Expected the reselected audio path")
+    }
+}
+
 @Test("Snapshot source selection persists separately and can be cleared")
 func snapshotSourceSelection() throws {
     let directory = FileManager.default.temporaryDirectory.appending(path: "selected-source-\(UUID().uuidString)")

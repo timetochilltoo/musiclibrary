@@ -97,16 +97,36 @@ public struct ReadOnlyDigitalAsset: Codable, Equatable, Sendable {
 public enum ReadOnlyAssetResolution: Equatable, Sendable {
     case mapped(URL)
     case unmappedRoot
+    case checkingRoot
+    case offlineRoot
     case unavailable(String)
     case unsafeRelativePath
 }
 
 public extension ReadOnlyDigitalAsset {
     func resolve(using mappings: [SMBRootMapping]) -> ReadOnlyAssetResolution {
+        resolve {
+            guard let mapping = mappings.first(where: { $0.publishedRootID == storageRootID }) else { return nil }
+            guard let root = try? mapping.resolvedURL() else { return .offline }
+            return .available(root)
+        }
+    }
+
+    func resolve(using roots: [String: SMBRootAvailability]) -> ReadOnlyAssetResolution {
+        resolve { roots[storageRootID] }
+    }
+
+    private func resolve(rootAvailability: () -> SMBRootAvailability?) -> ReadOnlyAssetResolution {
         guard availability == "available" else { return .unavailable(availability) }
-        guard !relativePath.hasPrefix("/"), !relativePath.split(separator: "/").contains("..") else { return .unsafeRelativePath }
-        guard let mapping = mappings.first(where: { $0.publishedRootID == storageRootID }), let root = try? mapping.resolvedURL() else { return .unmappedRoot }
-        return .mapped(root.appending(path: relativePath))
+        let components = relativePath.split(separator: "/")
+        guard !relativePath.hasPrefix("/"), !components.isEmpty,
+              !components.contains("..") else { return .unsafeRelativePath }
+        return switch rootAvailability() {
+        case .available(let root): .mapped(root.appending(path: relativePath))
+        case .offline: .offlineRoot
+        case .checking: .checkingRoot
+        case nil: .unmappedRoot
+        }
     }
 }
 

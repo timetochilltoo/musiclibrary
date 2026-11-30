@@ -354,5 +354,10 @@ On relaunch the companion opens the verified cache before resolving the
 saved sharing-folder bookmark in the background. An unavailable source
 offers retry and reselection. Existing bookmarks keep their on-disk format.
 
-Next review companion playback root availability when a saved SMB
-mapping cannot be reopened, using disposable roots and audio fixtures.
+Saved SMB music mappings remain in place when a folder is unavailable.
+The companion checks them in the background and shows offline state
+separately from an unmapped root. Playback acquires access through the
+checked folder and keeps it through the lifetime of the player.
+
+Next review companion playback startup responsiveness when opening or
+preparing a file from a slow mapped root.

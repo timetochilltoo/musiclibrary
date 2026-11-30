@@ -392,6 +392,10 @@ The companion opens its verified catalogue before reopening the saved
 sharing folder. If the folder is unavailable, the user can reconnect and
 retry or choose the folder again while continuing to browse offline.
 
+Companion playback shows which saved music folders are offline. Folder
+checks run in the background. Reconnect and use **Check Playback Folders**,
+or choose a new folder for the same published root ID.
+
 Store more than an absolute path:
 
 - storage-root ID plus relative path;
