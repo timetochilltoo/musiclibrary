@@ -56,6 +56,16 @@ public struct ReadOnlyPlaybackRoot: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+public struct SnapshotCoverReference: Codable, Equatable, Sendable {
+    public let sha256: String
+    public let byteCount: Int
+
+    public init(sha256: String, byteCount: Int) {
+        self.sha256 = sha256
+        self.byteCount = byteCount
+    }
+}
+
 public struct ReadOnlyAlbum: Codable, Equatable, Identifiable, Sendable {
     public let id: String
     public let title: String
@@ -67,8 +77,9 @@ public struct ReadOnlyAlbum: Codable, Equatable, Identifiable, Sendable {
     public let hasCD: Bool
     public let hasDigital: Bool
     public let discs: [ReadOnlyDisc]
+    public let coverThumbnail: SnapshotCoverReference?
 
-    public init(id: String, title: String, editionLabel: String? = nil, releaseYear: Int? = nil, catalogueNumber: String? = nil, rating: Int? = nil, hasCD: Bool, hasDigital: Bool, discs: [ReadOnlyDisc] = [], albumArtist: String? = nil) {
+    public init(id: String, title: String, editionLabel: String? = nil, releaseYear: Int? = nil, catalogueNumber: String? = nil, rating: Int? = nil, hasCD: Bool, hasDigital: Bool, discs: [ReadOnlyDisc] = [], albumArtist: String? = nil, coverThumbnail: SnapshotCoverReference? = nil) {
         self.id = id
         self.title = title
         self.albumArtist = albumArtist
@@ -79,6 +90,7 @@ public struct ReadOnlyAlbum: Codable, Equatable, Identifiable, Sendable {
         self.hasCD = hasCD
         self.hasDigital = hasDigital
         self.discs = discs
+        self.coverThumbnail = coverThumbnail
     }
 
     public var displayTitle: String {

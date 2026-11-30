@@ -14,6 +14,7 @@ Current baseline: inspect `main` with `git log --oneline -5`; [HANDOFF.md](HANDO
 
 Completed and verified:
 
+- Companion refresh validates thumbnail references, reuses verified local JPEGs, and stages missing bytes before committing the cache manifest. It repairs covers from the current publication, rolls back newly created cover files on local activation failure, and purges obsolete regular files after successful activation. Local catalogue opening is independent of cover health. Offline cover rendering is the next slice.
 - Mac snapshot publication captures selected managed front covers with the scoped catalogue. It stages bounded JPEGs without copying source metadata and verifies the shared files before activating the manifest. Thumbnail cleanup preserves references from the current and retained JSON payloads. Companion verification and rendering are the next slices.
 - Companion v1 album rows accept an optional `albumArtist` display string. The snapshot export and Mac browse summaries share the batched album-artist credit query, including credited names and position order. The iPad shows the field in Albums and album detail, and includes it in search. This field is scoped to published albums. The snapshot currently carries no cover bytes or Mac artwork paths. Selected front covers remain Mac-local catalogue references.
 - The Pad shell opens its verified cache into an Albums workspace and presents connection setup and local activity in a separate Settings sheet. The sheet hosts its folder importer and clear-data confirmations. The shell keeps ownership of refresh, playback, bookmarks, and preference state across presentation and dismissal. Browse shows an explicit update action or refresh progress when applicable.
@@ -804,8 +805,8 @@ three prior payloads. Scope is derived from NAS / iPad music roots.
 
 ### Companion cover thumbnails
 
-The Mac capture and publication steps are implemented. Companion refresh
-and rendering remain planned. This extension uses the JSON snapshot above.
+The Mac publication and companion cache steps are implemented. Rendering
+remains planned. This extension uses the JSON snapshot above.
 
 #### Format and limits
 
@@ -867,8 +868,8 @@ and rendering remain planned. This extension uses the JSON snapshot above.
    declared byte counts, and the unique-file and total-byte budgets before
    reading thumbnails. Reject inconsistent references to the same digest.
 2. For each unique reference, reuse a verified local blob or stage the
-   shared file off the main actor. Read at most the declared byte count
-   plus one byte, require exact size and SHA-256, and validate the JPEG
+   shared file in bounded memory off the main actor. Read at most the
+   declared byte count plus one byte, require exact size and SHA-256, and validate the JPEG
    and its dimensions before atomic cache install. Use the existing
    security-scoped source lease through refresh. Release staging on
    failure and preserve blobs referenced by the previous active cache.

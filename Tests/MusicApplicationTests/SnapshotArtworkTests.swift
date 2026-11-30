@@ -2,6 +2,7 @@ import Foundation
 import ImageIO
 import MusicDomain
 import MusicPersistence
+import MusicReadOnlyClient
 import Testing
 import UniformTypeIdentifiers
 @testable import MusicApplication
@@ -56,6 +57,11 @@ func publishesManagedSnapshotArtwork() async throws {
     #expect(SnapshotPublisher.digest(json) == first.sha256)
     let blob = coverFolder.appending(path: reference.sha256 + ".jpg")
     let bytes = try Data(contentsOf: blob)
+    let companion = SnapshotClient(cacheDirectory: root.appending(path: "CompanionCache"))
+    #expect(try companion.update(from: destination))
+    let companionCover = try #require(companion.localCatalogue()?.albums.first(where: { $0.title == "Selected" })?.coverThumbnail)
+    #expect(companionCover.sha256 == reference.sha256 && companionCover.byteCount == reference.byteCount)
+    #expect(companion.localCoverData(for: companionCover) == bytes)
     #expect(bytes.count == reference.byteCount && bytes.count <= SnapshotArtwork.maxThumbnailBytes)
     #expect(SnapshotPublisher.digest(bytes) == reference.sha256)
     let decoded = try #require(CGImageSourceCreateWithData(bytes as CFData, nil))

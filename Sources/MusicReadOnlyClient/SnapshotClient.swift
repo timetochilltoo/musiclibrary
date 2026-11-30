@@ -21,6 +21,7 @@ public struct ReadOnlySnapshotManifest: Codable, Sendable {
 
 public enum SnapshotClientError: Error, Equatable {
     case incompatibleFormat, incompatibleCatalogue, unsafeFileName, checksumMismatch, sourceIsCache
+    case invalidCoverReference, invalidCoverData
 }
 
 public final class SnapshotClient {
@@ -70,13 +71,18 @@ public final class SnapshotClient {
                 guard manifest.sha256 == current.sha256 else { throw SnapshotClientError.checksumMismatch }
                 // Refresh can repair this publication even when the share has
                 // no newer manifest. A readable current payload needs no copy.
-                if let catalogue = try? readCachedCatalogue(current) { return (false, catalogue) }
+                if let catalogue = try? readCachedCatalogue(current),
+                   let references = try? SnapshotCoverCache.references(in: catalogue),
+                   SnapshotCoverCache.areCached(references, in: cacheDirectory) {
+                    return (false, catalogue)
+                }
             }
         }
         let data = try Data(contentsOf: directory.appending(path: manifest.fileName))
         let hash = Self.digest(data)
         guard hash == manifest.sha256 else { throw SnapshotClientError.checksumMismatch }
         let catalogue = try Self.decodeCatalogue(data)
+        let references = try SnapshotCoverCache.references(in: catalogue)
 
         // Two sources can publish the same filename. Key local payloads by
         // their verified bytes and atomically activate source and payload
@@ -87,8 +93,10 @@ public final class SnapshotClient {
             sha256: hash, cacheSourceID: sourceID
         )
         try FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
-        try data.write(to: cacheDirectory.appending(path: name), options: .atomic)
-        try JSONEncoder().encode(installed).write(to: localManifestURL, options: .atomic)
+        try SnapshotCoverCache.activate(references, from: directory, in: cacheDirectory) {
+            try data.write(to: cacheDirectory.appending(path: name), options: .atomic)
+            try JSONEncoder().encode(installed).write(to: localManifestURL, options: .atomic)
+        }
         pruneInactivePayloads(keeping: name)
         return (true, catalogue)
     }
@@ -100,6 +108,11 @@ public final class SnapshotClient {
         guard FileManager.default.fileExists(atPath: localManifestURL.path) else { return nil }
         let manifest = try JSONDecoder().decode(ReadOnlySnapshotManifest.self, from: Data(contentsOf: localManifestURL))
         return try readCachedCatalogue(manifest)
+    }
+
+    /// Reads only the local cache. Use off the main actor for image loading.
+    public func localCoverData(for reference: SnapshotCoverReference) -> Data? {
+        SnapshotCoverCache.localData(for: reference, in: cacheDirectory)
     }
 
     private func readCachedCatalogue(_ manifest: ReadOnlySnapshotManifest) throws -> ReadOnlyCatalogue {
@@ -176,7 +189,7 @@ public final class SnapshotClient {
 
     private static func cachePayloadName(_ hash: String) -> String { "catalogue-\(hash).json" }
 
-    private static func digest(_ data: Data) -> String {
+    static func digest(_ data: Data) -> String {
         SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }

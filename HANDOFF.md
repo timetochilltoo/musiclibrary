@@ -4,7 +4,33 @@ Last updated: 30 November 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — Mac thumbnail publication
+## Current resume — companion thumbnail cache
+
+The companion decodes optional cover references and checks their digest,
+size, JPEG dimensions, and per-publication budgets. It reuses verified
+local blobs or stages missing bytes under the existing source lease.
+Refresh commits the active manifest after the cover set is ready and
+prunes obsolete regular files after activation. Failed activation retains
+the prior catalogue and removes newly created cover files. An explicit
+refresh can repair thumbnails at the same publication.
+
+The local catalogue opens independently of missing or damaged covers.
+`SnapshotClient.localCoverData(for:)` provides bounded verified local reads
+for the next UI slice. Disposable fixtures cover the Mac-produced wire
+format, corrupt and unsafe input, size and count budgets, offline reuse,
+same-publication repair, rollback, and pruning.
+
+The 34 focused tests, 315 Debug tests, 304 Release tests, Swift build,
+iOS Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-companion-thumbnail-cache-{focused,debug,release,build,ios}.log`.
+Physical iPad and live SMB refresh remain unverified.
+
+Next **render verified local thumbnails in Albums and album details**,
+including a placeholder for missing data and a disposable offline
+simulator fixture. The latest packaged Mac app is Music Library 0.72 build
+73 with SQLite schema 17. See [the cover protocol](IMPLEMENTATION_SPEC.md#companion-cover-thumbnails).
+
+## Previous resume — Mac thumbnail publication
 
 The Mac captures selected front-cover paths for published albums with the
 catalogue revision and JSON. A background worker stages bounded JPEGs from
