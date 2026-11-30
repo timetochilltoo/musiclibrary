@@ -4,7 +4,33 @@ Last updated: 30 November 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — companion Albums and Settings
+## Current resume — companion album artist credits
+
+The scoped v1 publication now includes an optional `albumArtist` display
+string. It reuses the Mac's batched credit query for recorded credit order
+and credited-name overrides. The iPad displays the string in album rows and
+detail and supports artist search. Older snapshots decode as before.
+Artist names appear after publication from the updated Mac app and refresh
+on the companion.
+
+The artwork audit found that selected front covers are stored as local
+paths, with managed and legacy files possible. The current publication
+contains catalogue JSON only. Temporary tests verify artist ordering,
+legacy search, Mac-only credit exclusion, and artwork path privacy.
+
+The 23 focused tests, 309 Debug tests, 298 Release tests, Swift build,
+iOS Simulator build and whitespace checks passed. A disposable simulator
+displayed the credited artist beneath its album title and kept the
+uncredited row compact. Physical iPad and live SMB remain unverified.
+Logs are at `/private/tmp/musiclibrary-companion-album-artists-{focused,debug,release,build,ios}.log`.
+
+Next **design publication of verified, bounded thumbnails for selected
+managed front covers** under BUILD_PLAN.md §12.14. Cover delivery must
+preserve offline cache validation and keep Mac paths private. The latest
+packaged Mac app is Music Library 0.72 build 73 with SQLite schema 17.
+See [the migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — companion Albums and Settings
 
 The Pad shell opens into Albums with search, favourites, recently played,
 and an update action when a newer snapshot is available. With no cache, it

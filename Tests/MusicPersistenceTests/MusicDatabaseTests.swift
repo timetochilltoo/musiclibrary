@@ -564,6 +564,61 @@ struct MusicDatabaseTests {
         #expect(!fullExport.contains("playbackRoots"))
     }
 
+    @Test("The companion snapshot publishes only ordered album artist display credits for shared albums")
+    func publishesAlbumArtistCredits() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "SnapshotArtists-\(UUID())")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let database = try MusicDatabase(url: directory.appending(path: "Catalogue.sqlite"))
+        try await database.migrate()
+        let root = try await database.createStorageRoot(.init(
+            displayName: "Shared Records", lastKnownPath: "/Volumes/ExampleShare", bookmarkData: nil, scope: .nasPublished
+        ))
+        let batch = try await database.createImportBatch(storageRootID: root.id, sourceDescription: "Synthetic track")
+        try await database.recordImportCandidate(batchID: batch.id, payload: .init(
+            relativePath: "Record/Track.flac", fileName: "Track.flac", contentTypeIdentifier: "org.xiph.flac",
+            fileSize: 1, modifiedAt: nil
+        ))
+        let candidate = try #require(await database.importCandidates(batchID: batch.id).first)
+        try await database.saveEmbeddedMetadata(
+            .init(title: "Synthetic Track", albumTitle: "Shared Record", artist: nil, albumArtist: nil,
+                  discNumber: 1, trackNumber: 1, durationMilliseconds: 1000, rawTags: [:]),
+            for: candidate.id
+        )
+        try await database.rebuildImportReleaseProposals(batchID: batch.id, drafts: [
+            .init(title: "Shared Record", artist: nil, discCount: 1, confidence: 1, candidateIDs: [candidate.id])
+        ])
+        let proposal = try #require(await database.importReleaseProposals(batchID: batch.id).first)
+        let publishedAlbum = try await database.confirmImportReleaseProposal(proposal.id)
+        let (_, withoutArtist) = try await database.publicationRevisionAndJSON()
+        #expect(!withoutArtist.contains("albumArtist"))
+
+        let credited = try await database.createContributor(.init(name: "Canonical Artist"))
+        let guest = try await database.createContributor(.init(name: "Second Artist"))
+        let composer = try await database.createContributor(.init(name: "Private Composer"))
+        try await database.addAlbumContributor(credited.id, to: publishedAlbum, role: .albumArtist, creditedName: "Zed Quartet")
+        try await database.addAlbumContributor(guest.id, to: publishedAlbum, role: .albumArtist)
+        try await database.addAlbumContributor(composer.id, to: publishedAlbum, role: .composer)
+        _ = try await database.createAlbum(.init(title: "Unshared Record"), in: nil, contributors: [
+            .init(name: "Unshared Artist", role: .albumArtist)
+        ])
+        _ = try await database.addAlbumArtwork(albumID: publishedAlbum, localPath: "/Users/Example/ManagedArtwork/cover.jpg")
+
+        let (_, json) = try await database.publicationRevisionAndJSON()
+        let snapshot = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        let albums = try #require(snapshot["albums"] as? [[String: Any]])
+        let artist = try #require(albums.first?["albumArtist"] as? String)
+        #expect(albums.count == 1)
+        #expect(snapshot["schemaVersion"] as? Int == 10)
+        #expect(artist == "Zed Quartet, Second Artist")
+        #expect(try await database.albumBrowseSummaries()[publishedAlbum]?.artist == artist)
+        for privateValue in ["Canonical Artist", "Private Composer", "Unshared Artist", "/Users/Example/", "cover.jpg"] {
+            #expect(!json.contains(privateValue))
+        }
+        let fullExport = try await database.catalogueExportJSON()
+        #expect(!fullExport.contains("albumArtist"))
+    }
+
     @Test("Import Inbox persists scan candidates without changing the catalogue")
     func importInboxPersistence() async throws {
         let database = try MusicDatabase(url: temporaryDatabaseURL())

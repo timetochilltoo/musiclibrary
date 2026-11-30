@@ -377,5 +377,10 @@ The companion opens into Albums. Settings contains catalogue sharing,
 named playback-folder mappings and device-local data management. Opening
 Settings leaves the current catalogue and playback session available.
 
-Next audit the snapshot fields available for artist and artwork browsing
-under BUILD_PLAN.md §12.14, starting with album credit names.
+The companion shows and searches the published album artist display credit.
+The v1 field is optional and preserves older caches. Mac album credits supply
+the ordered names. The current snapshot carries catalogue JSON, with no
+cover bytes or Mac artwork locations.
+
+Next design publication of bounded thumbnails from selected managed front
+covers, using verified snapshot assets and a disposable fixture.

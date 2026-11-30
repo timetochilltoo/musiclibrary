@@ -1108,12 +1108,14 @@ public actor MusicDatabase {
         else { includedIDs = Set(allAlbums.map(\.id)) }
         let albums = allAlbums.filter { includedIDs.contains($0.id) }
         let digitalAlbumIDs = try albumIDsWithDigitalAssets()
+        let artists = assetScope == nil ? [:] : try albumArtistNames()
         let rows: [[String: Any]] = try albums.map {
             var row: [String: Any] = ["id": $0.id.description, "title": $0.title, "hasCD": $0.hasCD, "hasDigital": digitalAlbumIDs.contains($0.id.description)]
             if let editionLabel = $0.editionLabel, !editionLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { row["editionLabel"] = editionLabel }
             if let releaseYear = $0.releaseYear { row["releaseYear"] = releaseYear }
             if let catalogueNumber = $0.catalogueNumber, !catalogueNumber.isEmpty { row["catalogueNumber"] = catalogueNumber }
             if let rating = $0.rating { row["rating"] = rating }
+            if let names = artists[$0.id], !names.isEmpty { row["albumArtist"] = names.joined(separator: ", ") }
             row["discs"] = try snapshotDiscRows(albumID: $0.id, assetScope: assetScope)
             return row
         }
@@ -2572,8 +2574,7 @@ public actor MusicDatabase {
         return values
     }
 
-    /// Two batched queries; no per-album query or filesystem access.
-    public func albumBrowseSummaries() throws -> [AlbumID: AlbumBrowseSummary] {
+    private func albumArtistNames() throws -> [AlbumID: [String]] {
         let artists = try Self.prepare("""
             SELECT album.id, COALESCE(NULLIF(TRIM(ac.credited_name), ''), contributor.name)
             FROM album
@@ -2583,17 +2584,26 @@ public actor MusicDatabase {
             ORDER BY album.id, ac.position, contributor.name COLLATE NOCASE, contributor.id;
             """, on: connection)
         defer { sqlite3_finalize(artists) }
-        var values: [AlbumID: AlbumBrowseSummary] = [:]
         var names: [AlbumID: [String]] = [:]
-        while sqlite3_step(artists) == SQLITE_ROW {
+        var result = sqlite3_step(artists)
+        while result == SQLITE_ROW {
             guard let raw = Self.text(at: 0, from: artists), let uuid = UUID(uuidString: raw) else { throw DatabaseError.invalidIdentifier("Browse album") }
             let id = AlbumID(rawValue: uuid)
-            values[id] = .init()
+            if names[id] == nil { names[id] = [] }
             if let name = Self.text(at: 1, from: artists), !names[id, default: []].contains(name) {
                 names[id, default: []].append(name)
             }
+            result = sqlite3_step(artists)
         }
-        for (id, artistNames) in names { values[id]?.artist = artistNames.joined(separator: ", ") }
+        guard result == SQLITE_DONE else { throw DatabaseError.sqlite(message: String(cString: sqlite3_errmsg(try connection))) }
+        return names
+    }
+
+    /// Two batched queries; no per-album query or filesystem access.
+    public func albumBrowseSummaries() throws -> [AlbumID: AlbumBrowseSummary] {
+        var values = try albumArtistNames().mapValues { names in
+            AlbumBrowseSummary(artist: names.isEmpty ? nil : names.joined(separator: ", "))
+        }
 
         let assets = try Self.prepare("""
             SELECT disc.album_id, track.id, digital_asset.availability, storage_root.id, storage_root.status

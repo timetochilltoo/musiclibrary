@@ -412,6 +412,9 @@ The iPad opens to Albums. Settings holds sharing, playback folders, and
 device-local activity. The album screen keeps search, favourites, recently
 played albums, and a compact update action when a newer snapshot is found.
 
+The companion shows and searches the Mac's ordered album artist credit.
+Earlier snapshots continue to browse with their available metadata.
+
 Store more than an absolute path:
 
 - storage-root ID plus relative path;

@@ -59,6 +59,7 @@ public struct ReadOnlyPlaybackRoot: Codable, Equatable, Identifiable, Sendable {
 public struct ReadOnlyAlbum: Codable, Equatable, Identifiable, Sendable {
     public let id: String
     public let title: String
+    public let albumArtist: String?
     public let editionLabel: String?
     public let releaseYear: Int?
     public let catalogueNumber: String?
@@ -67,9 +68,10 @@ public struct ReadOnlyAlbum: Codable, Equatable, Identifiable, Sendable {
     public let hasDigital: Bool
     public let discs: [ReadOnlyDisc]
 
-    public init(id: String, title: String, editionLabel: String? = nil, releaseYear: Int? = nil, catalogueNumber: String? = nil, rating: Int? = nil, hasCD: Bool, hasDigital: Bool, discs: [ReadOnlyDisc] = []) {
+    public init(id: String, title: String, editionLabel: String? = nil, releaseYear: Int? = nil, catalogueNumber: String? = nil, rating: Int? = nil, hasCD: Bool, hasDigital: Bool, discs: [ReadOnlyDisc] = [], albumArtist: String? = nil) {
         self.id = id
         self.title = title
+        self.albumArtist = albumArtist
         self.editionLabel = editionLabel
         self.releaseYear = releaseYear
         self.catalogueNumber = catalogueNumber
@@ -87,7 +89,7 @@ public struct ReadOnlyAlbum: Codable, Equatable, Identifiable, Sendable {
     public func matches(_ term: String) -> Bool {
         let normalized = term.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalized.isEmpty else { return true }
-        return [title, editionLabel, catalogueNumber].compactMap { $0 }.contains { $0.localizedCaseInsensitiveContains(normalized) }
+        return [title, albumArtist, editionLabel, catalogueNumber].compactMap { $0 }.contains { $0.localizedCaseInsensitiveContains(normalized) }
     }
 }
 

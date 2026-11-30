@@ -142,7 +142,7 @@ public struct PadLibraryView: View {
                 }
             }
         }
-        .searchable(text: $searchText, prompt: "Search albums")
+        .searchable(text: $searchText, prompt: "Album or artist")
     }
 
     private var settings: some View {
@@ -453,6 +453,9 @@ public struct PadAlbumRow: View {
                 Text(album.displayTitle)
                 if isFavourite { Image(systemName: "star.fill").foregroundStyle(.yellow) }
             }
+            if let artist = album.albumArtist, !artist.isEmpty {
+                Text(artist).font(.subheadline).foregroundStyle(.secondary)
+            }
             HStack(spacing: 6) {
                 if let releaseYear = album.releaseYear { Text(String(releaseYear)) }
                 if let rating = album.rating { Text("\(rating)★") }
@@ -506,6 +509,7 @@ public struct PadAlbumDetailView: View {
             }
             Section("Edition") {
                 LabeledContent("Title", value: album.title)
+                if let artist = album.albumArtist, !artist.isEmpty { LabeledContent("Album Artist", value: artist) }
                 if let editionLabel = album.editionLabel { LabeledContent("Edition", value: editionLabel) }
                 if let releaseYear = album.releaseYear { LabeledContent("Release year", value: String(releaseYear)) }
                 if let catalogueNumber = album.catalogueNumber { LabeledContent("Catalogue number", value: catalogueNumber) }

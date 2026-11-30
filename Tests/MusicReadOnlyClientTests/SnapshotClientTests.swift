@@ -206,6 +206,25 @@ func cataloguePlaybackRootChoices(hasNames: Bool) throws {
         == .mapped(savedFolder.appending(path: reference.relativePath)))
 }
 
+@Test("The companion searches a published album artist and keeps legacy album search")
+func searchesPublishedAlbumArtist() throws {
+    let legacyJSON = #"{"id":"record","title":"Evening Sessions","editionLabel":"Japanese edition","catalogueNumber":"ABC-21","hasCD":true,"hasDigital":true,"discs":[]}"#
+    let legacy = try JSONDecoder().decode(ReadOnlyAlbum.self, from: Data(legacyJSON.utf8))
+    #expect(legacy.albumArtist == nil)
+    #expect(legacy.matches("japanese"))
+    #expect(legacy.matches("abc-21"))
+    #expect(!legacy.matches("Björk"))
+
+    var document = try #require(JSONSerialization.jsonObject(with: Data(legacyJSON.utf8)) as? [String: Any])
+    document["albumArtist"] = "Björk, Zed Quartet"
+    let updated = try JSONDecoder().decode(ReadOnlyAlbum.self, from: JSONSerialization.data(withJSONObject: document))
+    #expect(updated.albumArtist == "Björk, Zed Quartet")
+    #expect(updated.matches(" BJÖRK "))
+    #expect(updated.matches("zed quartet"))
+    #expect(updated.matches("evening"))
+    #expect(!updated.matches("Unknown artist"))
+}
+
 @Test("Verified local snapshot decodes albums and supports read-only search")
 func localCatalogueBrowsing() throws {
     let source = FileManager.default.temporaryDirectory.appending(path: "catalogue-source-\(UUID().uuidString)")
