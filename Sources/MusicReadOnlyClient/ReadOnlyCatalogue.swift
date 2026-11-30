@@ -6,12 +6,53 @@ public struct ReadOnlyCatalogue: Codable, Equatable, Sendable {
     public let schemaVersion: Int
     public let catalogueRevision: Int64
     public let albums: [ReadOnlyAlbum]
+    public let playbackRoots: [ReadOnlyPlaybackRoot]
 
-    public init(format: String, schemaVersion: Int, catalogueRevision: Int64, albums: [ReadOnlyAlbum]) {
+    public init(
+        format: String, schemaVersion: Int, catalogueRevision: Int64, albums: [ReadOnlyAlbum],
+        playbackRoots: [ReadOnlyPlaybackRoot]? = nil
+    ) {
         self.format = format
         self.schemaVersion = schemaVersion
         self.catalogueRevision = catalogueRevision
         self.albums = albums
+        if let playbackRoots {
+            var listed = Set<String>()
+            self.playbackRoots = playbackRoots.filter { !$0.id.isEmpty && listed.insert($0.id).inserted }
+        } else {
+            var ids = Set<String>()
+            for album in albums {
+                for disc in album.discs {
+                    for track in disc.tracks {
+                        for asset in track.assets where !asset.storageRootID.isEmpty { ids.insert(asset.storageRootID) }
+                    }
+                }
+            }
+            self.playbackRoots = ids.sorted().map { ReadOnlyPlaybackRoot(id: $0) }
+        }
+    }
+
+    private enum CodingKeys: String, CodingKey { case format, schemaVersion, catalogueRevision, albums, playbackRoots }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            format: values.decode(String.self, forKey: .format),
+            schemaVersion: values.decode(Int.self, forKey: .schemaVersion),
+            catalogueRevision: values.decode(Int64.self, forKey: .catalogueRevision),
+            albums: values.decode([ReadOnlyAlbum].self, forKey: .albums),
+            playbackRoots: values.decodeIfPresent([ReadOnlyPlaybackRoot].self, forKey: .playbackRoots)
+        )
+    }
+}
+
+public struct ReadOnlyPlaybackRoot: Codable, Equatable, Identifiable, Sendable {
+    public let id: String
+    public let displayName: String?
+
+    public init(id: String, displayName: String? = nil) {
+        self.id = id
+        self.displayName = displayName
     }
 }
 

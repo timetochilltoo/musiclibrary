@@ -256,7 +256,7 @@ The iPad app is read-only. It can browse a verified local snapshot and play only
 4. Close the iPad app, disconnect from the NAS, and reopen it. Confirm the previously verified catalogue remains browseable offline.
 5. Reconnect to the NAS. Make and publish a small change on the Mac, return the iPad app to the foreground, and confirm it reports that a newer published snapshot is available.
 6. Press **Refresh snapshot** and confirm the revised album list appears. The current safe design notifies first and requires this explicit refresh; it does not silently replace the cache.
-7. Add an SMB root mapping on iPad: enter the published root ID shown by the catalogue, choose the corresponding SMB music folder, then open an album and play a mapped track.
+7. In **Playback Folders**, choose the folder beside a published root name. Select its corresponding SMB folder, then open an album and play a mapped track. Older snapshots show unnamed root choices until you publish from the updated Mac app and refresh the companion.
 8. Confirm an unmapped or disconnected root shows an error rather than trying an unsafe Mac/NAS path.
 9. Favourite an album, play a track, pause part-way through, and return later. Confirm favourites, recent plays, play counts, and resume positions remain only on that iPad after a snapshot refresh.
 

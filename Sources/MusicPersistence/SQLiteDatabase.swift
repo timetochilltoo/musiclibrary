@@ -1120,8 +1120,28 @@ public actor MusicDatabase {
         // The v1 companion payload has its own compatibility version. Full
         // catalogue exports still report the underlying SQLite schema.
         let exportSchemaVersion = try (assetScope == nil ? schemaVersion() : 10)
-        let data = try JSONSerialization.data(withJSONObject: ["format": "music-library-json", "schemaVersion": exportSchemaVersion, "catalogueRevision": try currentRevision(), "albums": rows], options: [.prettyPrinted, .sortedKeys])
+        var catalogue: [String: Any] = ["format": "music-library-json", "schemaVersion": exportSchemaVersion, "catalogueRevision": try currentRevision(), "albums": rows]
+        if let assetScope { catalogue["playbackRoots"] = try snapshotPlaybackRootRows(scope: assetScope) }
+        let data = try JSONSerialization.data(withJSONObject: catalogue, options: [.prettyPrinted, .sortedKeys])
         return String(decoding: data, as: UTF8.self)
+    }
+
+    private func snapshotPlaybackRootRows(scope: StorageRootScope) throws -> [[String: String]] {
+        let statement = try Self.prepare("SELECT id, display_name FROM storage_root WHERE scope = ? ORDER BY display_name COLLATE NOCASE, id;", on: connection)
+        defer { sqlite3_finalize(statement) }
+        try Self.bind(scope.rawValue, at: 1, to: statement)
+        var rows: [[String: String]] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            guard let id = Self.text(at: 0, from: statement) else { continue }
+            var row = ["id": id]
+            if let name = Self.text(at: 1, from: statement)?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !name.isEmpty, !name.hasPrefix("/"), !name.hasPrefix("~/"),
+               !name.lowercased().hasPrefix("file:") {
+                row["displayName"] = name
+            }
+            rows.append(row)
+        }
+        return rows
     }
 
     private func albumIDsWithDigitalAssets() throws -> Set<String> {

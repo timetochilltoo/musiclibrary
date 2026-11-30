@@ -523,6 +523,47 @@ struct MusicDatabaseTests {
         #expect(try await database.currentRevision() == 5)
     }
 
+    @Test("Companion publication lists only shared root names and IDs while preserving the v1 schema")
+    func publishesPlaybackRootLabels() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: "PlaybackRootExport-\(UUID())")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appending(path: "Catalogue.sqlite")
+        let database = try MusicDatabase(url: url)
+        try await database.migrate()
+        let shared = try await database.createStorageRoot(.init(
+            displayName: "Shared Music", lastKnownPath: "/Volumes/PrivateMount", bookmarkData: Data([1, 2, 3]),
+            volumeIdentifier: "private-volume", status: .offline, scope: .nasPublished
+        ))
+        let pathLabel = try await database.createStorageRoot(.init(
+            displayName: "/Users/Private/Shared", lastKnownPath: "/Volumes/AnotherMount", bookmarkData: nil,
+            scope: .nasPublished
+        ))
+        let local = try await database.createStorageRoot(.init(
+            displayName: "Private Music", lastKnownPath: "/Users/Private/Music", bookmarkData: nil
+        ))
+
+        let (_, json) = try await database.publicationRevisionAndJSON()
+        let document = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        #expect(document["schemaVersion"] as? Int == 10)
+        let roots = try #require(document["playbackRoots"] as? [[String: String]])
+        #expect(roots == [
+            ["id": pathLabel.id.description],
+            ["id": shared.id.description, "displayName": "Shared Music"]
+        ])
+        #expect(!json.contains(local.id.description))
+        #expect(!json.contains("/Volumes/"))
+        #expect(!json.contains("/Users/"))
+        #expect(!json.contains("private-volume"))
+
+        try await database.renameStorageRoot(shared.id, to: "Shared Recordings")
+        let (_, renamed) = try await database.publicationRevisionAndJSON()
+        #expect(renamed.contains("Shared Recordings"))
+        #expect(renamed.contains(shared.id.description))
+        let fullExport = try await database.catalogueExportJSON()
+        #expect(!fullExport.contains("playbackRoots"))
+    }
+
     @Test("Import Inbox persists scan candidates without changing the catalogue")
     func importInboxPersistence() async throws {
         let database = try MusicDatabase(url: temporaryDatabaseURL())

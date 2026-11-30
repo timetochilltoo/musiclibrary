@@ -4,7 +4,32 @@ Last updated: 30 November 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — companion playback interruption recovery
+## Current resume — named companion playback folders
+
+The prior companion payload exposes root IDs on track assets. The Mac now
+publishes an optional `playbackRoots` array with IDs and display names for
+NAS / iPad roots in the existing v1 payload. The projection excludes
+Mac-only roots, Mac paths, bookmarks and volume identifiers. Labels that
+look like local paths use the companion's fallback label.
+
+The Pad shell offers **Choose Folder** or **Change Folder** for each root
+and saves the selection under the existing ID. Legacy payloads infer
+unnamed choices from asset references. Saved mappings outside the current
+snapshot stay available for removal. Folder names appear after publication
+from the updated Mac app and an iPad refresh.
+
+Temporary fixtures verify scoped publication, path privacy, rename
+identity and legacy decoding. The 21 focused tests, 307 Debug tests,
+296 Release tests, Swift build, iOS Simulator build and whitespace checks
+passed. Logs are at `/private/tmp/musiclibrary-companion-named-roots-{focused,debug,release,build,ios}.log`.
+Interactive picker use on a physical iPad and live SMB remain unverified.
+
+Next review **moving companion connection setup and device-local statistics
+into Settings** under BUILD_PLAN.md §12.14. Keep the cached library visible
+on launch. The latest packaged Mac app is Music Library 0.72 build 73 with
+SQLite schema 17. See [the migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — companion playback interruption recovery
 
 The companion samples the active playhead in memory. Decode errors,
 unsuccessful completion, and a failed resume retire the player and report

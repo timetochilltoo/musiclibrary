@@ -368,5 +368,10 @@ Companion audio interruptions preserve the last usable local playhead for
 retry and trigger a playback-folder check. A successful completion clears
 the saved position. The listener's catalogue remains read-only.
 
-Next review the snapshot fields available for selecting published playback
-roots by name, following the iPad setup plan in BUILD_PLAN.md §12.14.
+The v1 companion payload now publishes safe display names and stable IDs
+for shared playback roots. The iPad lists those roots for mapping and
+derives unnamed choices from older snapshots. The mapping store retains
+its existing format.
+
+Next review moving connection setup and device-local statistics into a
+companion Settings view, following BUILD_PLAN.md §12.14.

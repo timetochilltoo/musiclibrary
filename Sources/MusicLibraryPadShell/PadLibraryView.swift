@@ -2,6 +2,11 @@ import SwiftUI
 import MusicReadOnlyClient
 
 public struct PadLibraryView: View {
+    private enum FolderSelection {
+        case snapshotSource
+        case playbackRoot(String)
+    }
+
     @Environment(\.scenePhase) private var scenePhase
     @State private var snapshotStatus = "No verified snapshot loaded"
     @State private var localSnapshotUpdatedAt: Date?
@@ -20,9 +25,8 @@ public struct PadLibraryView: View {
     @State private var showsFavouritesOnly = false
     @State private var showsClearPlaybackActivityConfirmation = false
     @State private var showsClearFavouritesConfirmation = false
-    @State private var isSelectingSnapshotSource = false
-    @State private var isSelectingSMBRoot = false
-    @State private var rootID = ""
+    @State private var isChoosingFolder = false
+    @State private var folderSelection: FolderSelection?
     @State private var message: String?
     @State private var isLoadingSnapshot = true
     @State private var snapshotRefresh: SnapshotRefresh
@@ -65,7 +69,7 @@ public struct PadLibraryView: View {
                     } else {
                         Text("Choose the published snapshot folder to refresh.").font(.caption).foregroundStyle(.secondary)
                     }
-                    Button("Choose snapshot source") { isSelectingSnapshotSource = true }
+                    Button("Choose snapshot source") { chooseFolder(for: .snapshotSource) }
                         .disabled(isLoadingSnapshot || snapshotRefresh.isRefreshing || isSavingSnapshotSource)
                     Button("Refresh snapshot") { refreshSnapshot() }
                         .disabled(sourceDirectory == nil || isLoadingSnapshot || snapshotRefresh.isRefreshing || isSavingSnapshotSource)
@@ -116,24 +120,7 @@ public struct PadLibraryView: View {
                         Text("Refresh a verified snapshot to browse albums.").foregroundStyle(.secondary)
                     }
                 }
-                Section("SMB music roots") {
-                    if mappings.isEmpty { Text("No device-local SMB mappings").foregroundStyle(.secondary) }
-                    ForEach(mappings, id: \.publishedRootID) { mapping in
-                        VStack(alignment: .leading) {
-                            Text(mapping.publishedRootID)
-                            Text(mapping.localURL.path).font(.caption).foregroundStyle(.secondary)
-                            Text(playbackRootStatus(mapping.publishedRootID))
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    }.onDelete(perform: removeMappings)
-                    TextField("Published root ID", text: $rootID)
-                    Button("Choose SMB root") { isSelectingSMBRoot = true }.disabled(rootID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    if !mappings.isEmpty {
-                        Button("Check Playback Folders") { checkPlaybackRoots() }
-                            .disabled(playbackRootCheck != nil)
-                        if playbackRootCheck != nil { ProgressView("Checking playback folders…") }
-                    }
-                }
+                playbackFolderSection
             }
             .navigationTitle("Music Library")
             .searchable(text: $searchText, prompt: "Search title, edition, catalogue number")
@@ -156,11 +143,14 @@ public struct PadLibraryView: View {
                 }
                 else { persistCurrentResumePosition() }
             }
-            .fileImporter(isPresented: $isSelectingSnapshotSource, allowedContentTypes: [.folder]) { result in
-                selectSnapshotSource(result)
-            }
-            .fileImporter(isPresented: $isSelectingSMBRoot, allowedContentTypes: [.folder]) { result in
-                selectSMBRoot(result)
+            .fileImporter(isPresented: $isChoosingFolder, allowedContentTypes: [.folder]) { result in
+                let selection = folderSelection
+                folderSelection = nil
+                switch selection {
+                case .snapshotSource: selectSnapshotSource(result)
+                case .playbackRoot(let id): selectSMBRoot(result, rootID: id)
+                case nil: break
+                }
             }
             .alert("Music Library", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button("OK", role: .cancel) { message = nil }
@@ -186,6 +176,67 @@ public struct PadLibraryView: View {
             case .interrupted(let trackID, let position):
                 if let position { setResumePosition(position, for: trackID) }
                 if playbackRootCheck == nil { checkPlaybackRoots() }
+            }
+        }
+    }
+
+    private var playbackFolderSection: some View {
+        let roots = catalogue?.playbackRoots ?? []
+        let rootIDs = Set(roots.map(\.id))
+        let mappingsByID = Dictionary(mappings.map { ($0.publishedRootID, $0) }, uniquingKeysWith: { first, _ in first })
+        let names = Dictionary(grouping: roots.compactMap(\.displayName), by: { $0.lowercased() })
+
+        return Section("Playback Folders") {
+            if roots.isEmpty {
+                Text(catalogue == nil
+                     ? "Refresh the shared catalogue to see its playback folders."
+                     : "This snapshot has no playback folders.")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(roots) { root in
+                let duplicateName = (names[root.displayName?.lowercased() ?? ""]?.count ?? 0) > 1
+                playbackFolderRow(root, mapping: mappingsByID[root.id], duplicateName: duplicateName)
+            }
+            ForEach(mappings.filter { !rootIDs.contains($0.publishedRootID) }, id: \.publishedRootID) { mapping in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(mapping.localURL.lastPathComponent)
+                    Text("Saved mapping outside this snapshot").font(.caption).foregroundStyle(.secondary)
+                }
+                .swipeActions(allowsFullSwipe: false) {
+                    Button("Remove Mapping", role: .destructive) { removeMapping(mapping.publishedRootID) }
+                }
+            }
+            if !mappings.isEmpty {
+                Button("Check Playback Folders") { checkPlaybackRoots() }
+                    .disabled(playbackRootCheck != nil)
+                if playbackRootCheck != nil { ProgressView("Checking playback folders…") }
+            }
+        }
+    }
+
+    private func playbackFolderRow(_ root: ReadOnlyPlaybackRoot, mapping: SMBRootMapping?, duplicateName: Bool) -> some View {
+        let suffix = String(root.id.prefix(8))
+        let title = root.displayName ?? "Playback Folder \(suffix)"
+        let label = duplicateName ? "\(title) · \(suffix)" : title
+        return HStack {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label)
+                if let mapping {
+                    let localName = mapping.localURL.lastPathComponent
+                    if localName != title { Text(localName).font(.caption).foregroundStyle(.secondary) }
+                    Text(playbackRootStatus(root.id)).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            Button(mapping == nil ? "Choose Folder…" : "Change Folder…") {
+                chooseFolder(for: .playbackRoot(root.id))
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(mapping == nil ? "Choose a folder for \(label)" : "Change the folder for \(label)")
+        }
+        .swipeActions(allowsFullSwipe: false) {
+            if mapping != nil {
+                Button("Remove Mapping", role: .destructive) { removeMapping(root.id) }
             }
         }
     }
@@ -261,11 +312,19 @@ public struct PadLibraryView: View {
         }
     }
 
-    private func selectSMBRoot(_ result: Result<URL, Error>) {
+    private func chooseFolder(for selection: FolderSelection) {
+        folderSelection = selection
+        isChoosingFolder = true
+    }
+
+    private func selectSMBRoot(_ result: Result<URL, Error>, rootID: String) {
         do {
             let directory = try result.get()
-            try mappingStore.set(publishedRootID: rootID.trimmingCharacters(in: .whitespacesAndNewlines), selectedDirectory: directory)
-            rootID = ""
+            guard catalogue?.playbackRoots.contains(where: { $0.id == rootID }) == true else {
+                message = "The selected playback folder is no longer listed. Choose a folder from the current snapshot."
+                return
+            }
+            try mappingStore.set(publishedRootID: rootID, selectedDirectory: directory)
             mappings = try mappingStore.mappings()
             checkPlaybackRoots(reset: true)
         } catch { message = "Could not save SMB root: \(error.localizedDescription)" }
@@ -292,9 +351,9 @@ public struct PadLibraryView: View {
         }
     }
 
-    private func removeMappings(at offsets: IndexSet) {
+    private func removeMapping(_ rootID: String) {
         do {
-            for offset in offsets { try mappingStore.remove(publishedRootID: mappings[offset].publishedRootID) }
+            try mappingStore.remove(publishedRootID: rootID)
             mappings = try mappingStore.mappings()
             checkPlaybackRoots(reset: true)
         } catch { message = "Could not remove SMB root: \(error.localizedDescription)" }

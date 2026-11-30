@@ -178,6 +178,34 @@ func unavailableSavedSnapshotSource(corruptBookmark: Bool) throws {
     #expect(try client.localCatalogue()?.albums.first?.title == "Reselected album")
 }
 
+@Test("Companion playback roots use published names or fall back to unique legacy asset references",
+      arguments: [false, true])
+func cataloguePlaybackRootChoices(hasNames: Bool) throws {
+    let reference = ReadOnlyDigitalAsset(storageRootID: "root-a", relativePath: "Band/Track.flac", availability: "available")
+    let catalogue = ReadOnlyCatalogue(format: "music-library-json", schemaVersion: 10, catalogueRevision: 5, albums: [
+        .init(id: "album", title: "Test", hasCD: false, hasDigital: true, discs: [
+            .init(id: "disc", number: 1, tracks: [.init(id: "track", number: 1, title: "Track", assets: [reference, reference])])
+        ])
+    ])
+    var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(catalogue)) as? [String: Any])
+    json.removeValue(forKey: "playbackRoots")
+    if hasNames {
+        json["playbackRoots"] = [
+            ["id": "root-a", "displayName": "Jazz"],
+            ["id": "root-a", "displayName": "Duplicate"],
+            ["id": "root-b", "displayName": "Classical"]
+        ]
+    }
+    let decoded = try JSONDecoder().decode(ReadOnlyCatalogue.self, from: JSONSerialization.data(withJSONObject: json))
+    #expect(decoded.playbackRoots == (hasNames
+        ? [.init(id: "root-a", displayName: "Jazz"), .init(id: "root-b", displayName: "Classical")]
+        : [.init(id: "root-a")]))
+    let savedFolder = URL(fileURLWithPath: "/Example/Audio")
+    let asset = try #require(decoded.albums.first?.discs.first?.tracks.first?.assets.first)
+    #expect(asset.resolve(using: [SMBRootMapping(publishedRootID: "root-a", localURL: savedFolder)])
+        == .mapped(savedFolder.appending(path: reference.relativePath)))
+}
+
 @Test("Verified local snapshot decodes albums and supports read-only search")
 func localCatalogueBrowsing() throws {
     let source = FileManager.default.temporaryDirectory.appending(path: "catalogue-source-\(UUID().uuidString)")

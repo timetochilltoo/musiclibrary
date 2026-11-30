@@ -404,6 +404,10 @@ When the companion player reports an interruption, the app keeps the last
 usable playhead for retry and rechecks playback folders. A completed track
 clears its saved position on the iPad.
 
+The iPad playback-folder picker uses the Mac's published folder names.
+Legacy snapshots offer choices derived from the tracks' published root
+references. The listener selects a folder for each root directly in the app.
+
 Store more than an absolute path:
 
 - storage-root ID plus relative path;
