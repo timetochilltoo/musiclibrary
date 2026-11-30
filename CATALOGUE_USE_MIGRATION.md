@@ -389,4 +389,8 @@ snapshot. Manual refresh can repair the active publication's missing or
 damaged covers. Albums and album details render verified local covers and
 use a placeholder for missing or damaged thumbnails.
 
-Next review an artwork-led companion album grid under BUILD_PLAN.md §12.14.
+Albums now offers an artwork grid and a compact list. The toolbar layout
+choice is device-local, and both views browse the same verified cache.
+
+Next review keeping companion playback controls available from Albums
+while an album is playing.

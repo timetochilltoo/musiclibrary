@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0AC1C53083C8DCD4BE1B3404 /* CompanionPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 251EBF2FA9A99EA74D8D3F4F /* CompanionPreferences.swift */; };
+		11E340EEBB6FF8F82BAB90D1 /* PadAlbumGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD41B3A307942C79CA396AD8 /* PadAlbumGrid.swift */; };
 		3438F8DEB9A8360E8BBF7ACE /* SnapshotClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4920C53336EBCE7A88644BAB /* SnapshotClient.swift */; };
 		3B2F2325D2450A6007A68095 /* SnapshotSourceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B62A24938336427C3F1E85D /* SnapshotSourceStore.swift */; };
 		45641128E2AC8382386EE46F /* SMBRootMappings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5640DB9CD4A8206555966A5D /* SMBRootMappings.swift */; };
@@ -79,6 +80,7 @@
 		966A650DEE7F65D5BD9D30C3 /* MusicReadOnlyClient.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = MusicReadOnlyClient.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		985F4F8C651162F82D6FBB40 /* ReadOnlyCatalogue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadOnlyCatalogue.swift; sourceTree = "<group>"; };
 		A8E43A902174F3F5F3043CD3 /* PadAlbumCover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadAlbumCover.swift; sourceTree = "<group>"; };
+		AD41B3A307942C79CA396AD8 /* PadAlbumGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadAlbumGrid.swift; sourceTree = "<group>"; };
 		C2D3A5718D9655919CB9BC53 /* PadLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PadLibraryView.swift; sourceTree = "<group>"; };
 		D95555BF709C6731FFBFD2F6 /* CompanionPlaybackController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionPlaybackController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -153,6 +155,7 @@
 			children = (
 				D95555BF709C6731FFBFD2F6 /* CompanionPlaybackController.swift */,
 				A8E43A902174F3F5F3043CD3 /* PadAlbumCover.swift */,
+				AD41B3A307942C79CA396AD8 /* PadAlbumGrid.swift */,
 				C2D3A5718D9655919CB9BC53 /* PadLibraryView.swift */,
 				399FB021217BAE0F5E498E2D /* PadSettingsView.swift */,
 			);
@@ -284,6 +287,7 @@
 			files = (
 				BCD00014D8C3F1A6458CB6B1 /* CompanionPlaybackController.swift in Sources */,
 				F5DDC701EEA3123F8D810FEB /* PadAlbumCover.swift in Sources */,
+				11E340EEBB6FF8F82BAB90D1 /* PadAlbumGrid.swift in Sources */,
 				973FC85CA525DDF25BC5DC8D /* PadLibraryView.swift in Sources */,
 				8571BA75869ACCEFDFB00E6C /* PadSettingsView.swift in Sources */,
 			);

@@ -3,6 +3,9 @@ import MusicReadOnlyClient
 
 public struct PadLibraryView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @AppStorage("MusicLibraryPad.albumLayout") private var layout: PadAlbumLayout = .automatic
     @State private var snapshotStatus = "No verified snapshot loaded"
     @State private var localSnapshotUpdatedAt: Date?
     @State private var updateAvailable = false
@@ -72,6 +75,15 @@ public struct PadLibraryView: View {
                         }
                         .toggleStyle(.button)
                         .labelStyle(.iconOnly)
+                        Menu {
+                            Picker("Album Layout", selection: $layout) {
+                                ForEach(PadAlbumLayout.allCases, id: \.self) { option in
+                                    Text(option.label).tag(option)
+                                }
+                            }
+                        } label: {
+                            Label("Album Layout", systemImage: usesGrid ? "square.grid.2x2" : "list.bullet")
+                        }
                     }
                     Button("Settings", systemImage: "gearshape") { showsSettings = true }
                 }
@@ -111,42 +123,76 @@ public struct PadLibraryView: View {
         }
     }
 
+    private var usesGrid: Bool {
+        layout.usesGrid(in: horizontalSizeClass, dynamicType: dynamicTypeSize)
+    }
+
     private func albumLibrary(_ catalogue: ReadOnlyCatalogue) -> some View {
         let recent = recentlyPlayedAlbums
         let recentIDs = Set(recent.map(\.id))
         let remaining = filteredAlbums.filter { !recentIDs.contains($0.id) }
-        return List {
-            if snapshotRefresh.isRefreshing {
-                ProgressView("Updating library…")
-            } else if updateAvailable {
-                Button(action: refreshSnapshot) {
-                    Label("Update Library", systemImage: "arrow.down.circle")
+        return Group {
+            if usesGrid {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 18) {
+                        albumUpdateStatus
+                        if !recent.isEmpty {
+                            PadAlbumGrid(albums: recent, heading: "Recently Played", link: albumTileLink)
+                        }
+                        if !remaining.isEmpty {
+                            PadAlbumGrid(albums: remaining, heading: recent.isEmpty ? nil : "More Albums", link: albumTileLink)
+                        } else if recent.isEmpty {
+                            emptyAlbums(catalogue)
+                                .frame(maxWidth: .infinity, minHeight: 220)
+                        }
+                    }
+                    .frame(maxWidth: 1_120)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 16)
+                    .frame(maxWidth: .infinity)
                 }
-                .accessibilityHint("Refreshes the shared catalogue from your Mac")
-            }
-
-            if !recent.isEmpty {
-                Section("Recently Played") {
-                    ForEach(recent) { album in albumLink(album) }
-                }
-            }
-            if !remaining.isEmpty {
-                Section {
-                    ForEach(remaining) { album in albumLink(album) }
-                } header: {
-                    if !recent.isEmpty { Text("More Albums") }
-                }
-            } else if recent.isEmpty {
-                if catalogue.albums.isEmpty {
-                    ContentUnavailableView("No Albums", systemImage: "music.note.list")
-                } else if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    ContentUnavailableView.search(text: searchText)
-                } else {
-                    ContentUnavailableView("No Favourites", systemImage: "star")
+            } else {
+                List {
+                    albumUpdateStatus
+                    if !recent.isEmpty {
+                        Section("Recently Played") {
+                            ForEach(recent) { album in albumLink(album) }
+                        }
+                    }
+                    if !remaining.isEmpty {
+                        Section {
+                            ForEach(remaining) { album in albumLink(album) }
+                        } header: {
+                            if !recent.isEmpty { Text("More Albums") }
+                        }
+                    } else if recent.isEmpty {
+                        emptyAlbums(catalogue)
+                    }
                 }
             }
         }
         .searchable(text: $searchText, prompt: "Album or artist")
+    }
+
+    @ViewBuilder private var albumUpdateStatus: some View {
+        if snapshotRefresh.isRefreshing {
+            ProgressView("Updating library…")
+        } else if updateAvailable {
+            Button(action: refreshSnapshot) {
+                Label("Update Library", systemImage: "arrow.down.circle")
+            }
+            .accessibilityHint("Refreshes the shared catalogue from your Mac")
+        }
+    }
+
+    @ViewBuilder private func emptyAlbums(_ catalogue: ReadOnlyCatalogue) -> some View {
+        if catalogue.albums.isEmpty {
+            ContentUnavailableView("No Albums", systemImage: "music.note.list")
+        } else if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            ContentUnavailableView.search(text: searchText)
+        } else {
+            ContentUnavailableView("No Favourites", systemImage: "star")
+        }
     }
 
     private var settings: some View {
@@ -360,7 +406,11 @@ public struct PadLibraryView: View {
         return recentlyPlayedAlbumIDs.compactMap { albumsByID[$0] }.filter { $0.matches(searchText) && (!showsFavouritesOnly || favouriteAlbumIDs.contains($0.id)) }
     }
 
-    @ViewBuilder private func albumLink(_ album: ReadOnlyAlbum) -> some View {
+    private func albumTileLink(_ album: ReadOnlyAlbum) -> some View {
+        albumLink(album, grid: true).buttonStyle(.plain)
+    }
+
+    private func albumLink(_ album: ReadOnlyAlbum, grid: Bool = false) -> some View {
         NavigationLink {
             PadAlbumDetailView(
                 album: album,
@@ -374,7 +424,13 @@ public struct PadLibraryView: View {
                 checkedRoots: playbackRoots
             )
         } label: {
-            PadAlbumRow(album: album, isFavourite: favouriteAlbumIDs.contains(album.id), playCount: playCountsByAlbumID[album.id] ?? 0)
+            let favourite = favouriteAlbumIDs.contains(album.id)
+            let playCount = playCountsByAlbumID[album.id] ?? 0
+            if grid {
+                PadAlbumTile(album: album, isFavourite: favourite, playCount: playCount)
+            } else {
+                PadAlbumRow(album: album, isFavourite: favourite, playCount: playCount)
+            }
         }
     }
 

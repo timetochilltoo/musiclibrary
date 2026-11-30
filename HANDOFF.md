@@ -4,7 +4,28 @@ Last updated: 30 November 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — companion offline cover display
+## Current resume — companion album grid
+
+The iPad Albums toolbar offers Automatic, Grid, and List. Automatic
+selects the artwork grid at regular width and the list at compact width
+or accessibility text sizes. The choice is stored on the device. Both
+layouts use the same album destinations, search, favourites, recently
+played grouping, update action, and verified cover loader.
+
+The 28 focused tests, 316 Debug tests, 305 Release tests, Swift build,
+iOS Simulator build and whitespace checks passed. A disposable iPad
+Simulator showed the offline automatic grid and the list after relaunch
+with an explicitly stored preference. The layout policy test covers
+compact width, accessibility text sizes, and explicit overrides.
+Physical iPad and interactive toolbar selection remain unverified.
+Logs are at `/private/tmp/musiclibrary-companion-grid-{focused,debug,release,build,ios}.log`.
+
+Next review **keeping playback controls accessible while browsing the
+companion catalogue**. Reuse the existing playback controller without
+adding another player. The latest packaged Mac app is Music Library 0.72
+build 73 with SQLite schema 17. See [the migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — companion offline cover display
 
 Albums and album details show verified cached covers. The cover view
 loads visible thumbnails off the main actor and shares decoded images

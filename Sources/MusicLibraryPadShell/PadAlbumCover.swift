@@ -45,7 +45,7 @@ struct PadAlbumCover: View {
     }
 
     let reference: SnapshotCoverReference?
-    let size: CGFloat
+    var size: CGFloat? = nil
     @Environment(\.padCoverContext) private var context
     @State private var loadedRequest: Request?
     @State private var image: CGImage?
@@ -65,12 +65,13 @@ struct PadAlbumCover: View {
                     .scaledToFit()
             } else {
                 Image(systemName: "music.note")
-                    .font(.system(size: size * 0.34, weight: .medium))
+                    .font(.system(size: (size ?? 132) * 0.34, weight: .medium))
                     .foregroundStyle(.secondary)
             }
         }
+        .aspectRatio(1, contentMode: .fit)
         .frame(width: size, height: size)
-        .clipShape(.rect(cornerRadius: size * 0.14))
+        .clipShape(.rect(cornerRadius: size.map { $0 * 0.14 } ?? 12))
         .accessibilityHidden(true)
         .task(id: request) {
             guard let request, let context else {

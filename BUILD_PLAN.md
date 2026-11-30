@@ -1230,6 +1230,7 @@ After the Mac milestones stabilize, apply the same album identity and browsing h
 
 - Setup chooses a shared catalogue source and named audio-folder mappings.
 - On later launches, show the cached library promptly, with unobtrusive refresh status.
+- Albums offers an artwork grid and a compact list. Automatic layout uses the grid at regular width and the list at compact width or accessibility text sizes. The companion remembers the layout on the device.
 - Root mapping UI selects published named roots instead of requiring a user to type UUIDs.
 - Move snapshot paths, revision numbers, root IDs, and local statistics into Settings/Details.
 - Keep local favourites, recent play, queue/preferences distinct from Mac catalogue data.
