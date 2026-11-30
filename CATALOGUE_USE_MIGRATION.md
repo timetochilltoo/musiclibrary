@@ -382,6 +382,6 @@ The v1 field is optional and preserves older caches. Mac album credits supply
 the ordered names. The current snapshot carries catalogue JSON, with no
 cover bytes or Mac artwork locations.
 
-The planned [companion thumbnail protocol](IMPLEMENTATION_SPEC.md#companion-cover-thumbnails)
-adds digest-addressed JPEGs to the v1 snapshot workflow. The next build
-slice is Mac capture and publication using disposable managed artwork.
+The Mac now publishes selected managed front-cover thumbnails as verified
+JPEGs under the [companion thumbnail protocol](IMPLEMENTATION_SPEC.md#companion-cover-thumbnails).
+The next build slice is companion verification and local cache repair.

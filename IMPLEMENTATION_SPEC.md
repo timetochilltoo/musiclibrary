@@ -14,6 +14,7 @@ Current baseline: inspect `main` with `git log --oneline -5`; [HANDOFF.md](HANDO
 
 Completed and verified:
 
+- Mac snapshot publication captures selected managed front covers with the scoped catalogue. It stages bounded JPEGs without copying source metadata and verifies the shared files before activating the manifest. Thumbnail cleanup preserves references from the current and retained JSON payloads. Companion verification and rendering are the next slices.
 - Companion v1 album rows accept an optional `albumArtist` display string. The snapshot export and Mac browse summaries share the batched album-artist credit query, including credited names and position order. The iPad shows the field in Albums and album detail, and includes it in search. This field is scoped to published albums. The snapshot currently carries no cover bytes or Mac artwork paths. Selected front covers remain Mac-local catalogue references.
 - The Pad shell opens its verified cache into an Albums workspace and presents connection setup and local activity in a separate Settings sheet. The sheet hosts its folder importer and clear-data confirmations. The shell keeps ownership of refresh, playback, bookmarks, and preference state across presentation and dismissal. Browse shows an explicit update action or refresh progress when applicable.
 - Companion v1 snapshot JSON adds an optional `playbackRoots` array for NAS / iPad roots. Each entry carries the existing ID and a display name when suitable for sharing. The projection excludes Mac paths, bookmarks, volume identifiers and Mac-only roots. The Pad shell lists the published roots directly and saves mappings against their IDs. Legacy snapshots infer unique choices from asset references. Saved mappings outside the current snapshot stay available for removal.
@@ -803,8 +804,8 @@ three prior payloads. Scope is derived from NAS / iPad music roots.
 
 ### Companion cover thumbnails
 
-This section specifies planned behaviour. The SQLite proposal below is
-historical and does not govern this extension to the current JSON format.
+The Mac capture and publication steps are implemented. Companion refresh
+and rendering remain planned. This extension uses the JSON snapshot above.
 
 #### Format and limits
 
@@ -830,7 +831,7 @@ historical and does not govern this extension to the current JSON format.
    on the Mac. Resolve only regular files inside the managed artwork store.
    Skip missing files, symlinks, unmanaged legacy covers, and back covers.
 2. While admission still protects the managed artwork tree from restore
-   and reset, stage thumbnails locally on a background worker. Use an
+   and reset, stage thumbnails in bounded memory on a background worker. Use an
    Image I/O downsample, apply the source orientation, and encode a new
    JPEG from pixels without copying source metadata. Start with an encoded
    input limit of 32 MiB and a source pixel limit of 64 million. Read

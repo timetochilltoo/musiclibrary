@@ -4,7 +4,33 @@ Last updated: 30 November 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — companion thumbnail design
+## Current resume — Mac thumbnail publication
+
+The Mac captures selected front-cover paths for published albums with the
+catalogue revision and JSON. A background worker stages bounded JPEGs from
+the flat managed artwork store while catalogue admission is held. The
+publication writes and verifies digest-addressed blobs before committing
+the manifest. Cleanup protects covers referenced by the current and
+retained snapshots, and skips pruning if a retained payload is invalid.
+
+Temporary fixtures cover orientation, source metadata removal, privacy,
+duplicate bytes, an oversized source, legacy and linked paths, missing and
+non-front covers, same-revision changes, corrupt blob repair, failure before
+activation, and retention. The Mac uses POSIX canonical paths for directory
+opens while keeping no-follow checks on artwork and shared blobs.
+
+The 53 focused tests, 311 Debug tests, 300 Release tests, Swift build and
+whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-mac-snapshot-artwork-{focused,debug,release,build}.log`.
+Live SMB publication remains unverified.
+
+Next **verify, cache, and repair thumbnails on the companion before
+activating a snapshot**, using the [cover protocol](IMPLEMENTATION_SPEC.md#companion-cover-thumbnails).
+After that, render verified offline covers. The latest packaged Mac app is
+Music Library 0.72 build 73 with SQLite schema 17.
+See [the migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — companion thumbnail design
 
 The [companion cover protocol](IMPLEMENTATION_SPEC.md#companion-cover-thumbnails)
 extends the existing v1 JSON with optional per-album digest and byte-count

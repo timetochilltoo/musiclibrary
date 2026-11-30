@@ -1099,16 +1099,23 @@ public actor MusicDatabase {
     }
     /// iPad snapshots intentionally contain only assets from NAS / iPad roots.
     /// The full export remains available for the Mac's own backup/export workflow.
-    public func publicationRevisionAndJSON() throws -> (Int64, String) { (try currentRevision(), try catalogueExportJSON(assetScope: .nasPublished)) }
+    public func publicationRevisionAndJSON() throws -> (Int64, String) {
+        let includedIDs = try albumIDs(withAssetsIn: .nasPublished)
+        return (try currentRevision(), try publicationJSON(including: includedIDs))
+    }
 
-    private func catalogueExportJSON(assetScope: StorageRootScope?) throws -> String {
-        let allAlbums = try self.albums()
-        let includedIDs: Set<AlbumID>
-        if let assetScope { includedIDs = try albumIDs(withAssetsIn: assetScope) }
-        else { includedIDs = Set(allAlbums.map(\.id)) }
-        let albums = allAlbums.filter { includedIDs.contains($0.id) }
+    public func publicationArtworkCapture() throws -> (revision: Int64, json: String, selectedFrontPaths: [AlbumID: String]) {
+        let includedIDs = try albumIDs(withAssetsIn: .nasPublished)
+        return (
+            try currentRevision(), try publicationJSON(including: includedIDs),
+            try selectedFrontArtworkPaths().filter { includedIDs.contains($0.key) }
+        )
+    }
+
+    private func publicationJSON(including includedIDs: Set<AlbumID>) throws -> String {
+        let albums = try self.albums().filter { includedIDs.contains($0.id) }
         let digitalAlbumIDs = try albumIDsWithDigitalAssets()
-        let artists = assetScope == nil ? [:] : try albumArtistNames()
+        let artists = try albumArtistNames()
         let rows: [[String: Any]] = try albums.map {
             var row: [String: Any] = ["id": $0.id.description, "title": $0.title, "hasCD": $0.hasCD, "hasDigital": digitalAlbumIDs.contains($0.id.description)]
             if let editionLabel = $0.editionLabel, !editionLabel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { row["editionLabel"] = editionLabel }
@@ -1116,14 +1123,15 @@ public actor MusicDatabase {
             if let catalogueNumber = $0.catalogueNumber, !catalogueNumber.isEmpty { row["catalogueNumber"] = catalogueNumber }
             if let rating = $0.rating { row["rating"] = rating }
             if let names = artists[$0.id], !names.isEmpty { row["albumArtist"] = names.joined(separator: ", ") }
-            row["discs"] = try snapshotDiscRows(albumID: $0.id, assetScope: assetScope)
+            row["discs"] = try snapshotDiscRows(albumID: $0.id, assetScope: .nasPublished)
             return row
         }
         // The v1 companion payload has its own compatibility version. Full
         // catalogue exports still report the underlying SQLite schema.
-        let exportSchemaVersion = try (assetScope == nil ? schemaVersion() : 10)
-        var catalogue: [String: Any] = ["format": "music-library-json", "schemaVersion": exportSchemaVersion, "catalogueRevision": try currentRevision(), "albums": rows]
-        if let assetScope { catalogue["playbackRoots"] = try snapshotPlaybackRootRows(scope: assetScope) }
+        let catalogue: [String: Any] = [
+            "format": "music-library-json", "schemaVersion": 10, "catalogueRevision": try currentRevision(),
+            "albums": rows, "playbackRoots": try snapshotPlaybackRootRows(scope: .nasPublished)
+        ]
         let data = try JSONSerialization.data(withJSONObject: catalogue, options: [.prettyPrinted, .sortedKeys])
         return String(decoding: data, as: UTF8.self)
     }

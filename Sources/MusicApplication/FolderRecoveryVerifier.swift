@@ -65,7 +65,7 @@ public enum FolderRecoveryVerifier {
                                             onProgress: @Sendable (Progress) -> Void) throws -> Report {
         try Task.checkCancellation()
         guard candidateRoot.isFileURL, !candidateRoot.path.contains("\0") else { throw FolderRecoveryVerificationError.invalidCandidateRoot }
-        guard let canonical = resolvedPath(candidateRoot.standardizedFileURL.path) else { throw FolderRecoveryVerificationError.invalidCandidateRoot }
+        guard let canonical = RegisteredPathSecurity.canonicalPath(candidateRoot.standardizedFileURL.path) else { throw FolderRecoveryVerificationError.invalidCandidateRoot }
         var rootInfo = stat()
         guard lstat(canonical, &rootInfo) == 0, kind(rootInfo) == mode_t(S_IFDIR) else {
             throw FolderRecoveryVerificationError.invalidCandidateRoot
@@ -214,15 +214,10 @@ public enum FolderRecoveryVerifier {
     private static func checkRoot(_ selected: URL, canonical: String, expected: stat) throws {
         try Task.checkCancellation()
         var info = stat()
-        guard let current = resolvedPath(selected.standardizedFileURL.path), current == canonical, lstat(current, &info) == 0,
+        guard let current = RegisteredPathSecurity.canonicalPath(selected.standardizedFileURL.path), current == canonical, lstat(current, &info) == 0,
               kind(info) == mode_t(S_IFDIR), sameIdentity(info, expected) else {
             throw FolderRecoveryVerificationError.candidateRootChanged
         }
-    }
-    private static func resolvedPath(_ path: String) -> String? {
-        guard let resolved = realpath(path, nil) else { return nil }
-        defer { free(resolved) }
-        return String(cString: resolved)
     }
     private static func kind(_ info: stat) -> mode_t { info.st_mode & mode_t(S_IFMT) }
     private static func sameIdentity(_ lhs: stat, _ rhs: stat) -> Bool { lhs.st_dev == rhs.st_dev && lhs.st_ino == rhs.st_ino }

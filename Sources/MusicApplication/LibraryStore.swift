@@ -1610,15 +1610,20 @@ public final class LibraryStore: ObservableObject {
 
     private func publishSnapshotUncoordinated(to directory: URL) async throws -> SnapshotManifest {
         try validateRecoveryFixtureURL(directory)
-        let (revision, json) = try await withCatalogueUse { database, _ in
-            try await database.publicationRevisionAndJSON()
+        let (revision, artwork) = try await withCatalogueUse { database, _ in
+            let capture = try await database.publicationArtworkCapture()
+            let store = managedArtworkStore
+            let artwork = try await Task.detached(priority: .utility) {
+                try SnapshotArtwork.prepare(json: capture.json, selectedFrontPaths: capture.selectedFrontPaths, store: store)
+            }.value
+            return (capture.revision, artwork)
         }
         let fixtureAccess = hasRecoveryFixtureAccess(to: directory)
         return try await Task.detached(priority: .utility) {
             let accessed = directory.startAccessingSecurityScopedResource()
             defer { if accessed { directory.stopAccessingSecurityScopedResource() } }
             guard accessed || fixtureAccess else { throw DatabaseError.invalidOperation("Permission to access the snapshot destination was not available.") }
-            return try SnapshotPublisher.publishCatalogue(json: json, revision: revision, to: directory)
+            return try SnapshotPublisher.publishCatalogue(json: artwork.json, revision: revision, to: directory, coverBlobs: artwork.blobs)
         }.value
     }
     public func setSnapshotDestination(_ url: URL) throws {

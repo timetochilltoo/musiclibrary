@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// Boundary-aware path checks used whenever a user-selected file or folder is
@@ -5,6 +6,14 @@ import Foundation
 /// not sufficient: `Music-old` must not match `Music`, and a symlink inside a
 /// root must not be allowed to resolve outside it.
 enum RegisteredPathSecurity {
+    /// POSIX's canonical spelling is suitable for O_NOFOLLOW_ANY. Foundation
+    /// may preserve conventional system aliases such as /var in a file URL.
+    static func canonicalPath(_ path: String) -> String? {
+        guard !path.utf8.contains(0), let resolved = realpath(path, nil) else { return nil }
+        defer { free(resolved) }
+        return String(cString: resolved)
+    }
+
     static func resolvedURL(_ url: URL) -> URL {
         url.standardizedFileURL.resolvingSymlinksInPath()
     }
