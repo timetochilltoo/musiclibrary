@@ -359,5 +359,10 @@ The companion checks them in the background and shows offline state
 separately from an unmapped root. Playback acquires access through the
 checked folder and keeps it through the lifetime of the player.
 
-Next review companion playback startup responsiveness when opening or
-preparing a file from a slow mapped root.
+The companion opens and prepares mapped audio on a background queue. An
+in-flight open leaves the current track in place, and cancelled or failed
+opens never become active. The worker releases scoped access when its
+discarded result is released.
+
+Next review companion playback error and resume behaviour when an active
+audio file stops decoding after a mapped folder disconnects.

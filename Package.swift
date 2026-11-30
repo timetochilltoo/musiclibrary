@@ -39,6 +39,7 @@ let package = Package(
         .testTarget(name: "MusicDomainTests", dependencies: ["MusicDomain"]),
         .testTarget(name: "MusicPersistenceTests", dependencies: ["MusicDomain", "MusicPersistence"]),
         .testTarget(name: "MusicApplicationTests", dependencies: ["MusicDomain", "MusicApplication"]),
-        .testTarget(name: "MusicReadOnlyClientTests", dependencies: ["MusicReadOnlyClient"])
+        .testTarget(name: "MusicReadOnlyClientTests", dependencies: ["MusicReadOnlyClient"]),
+        .testTarget(name: "MusicLibraryPadShellTests", dependencies: ["MusicLibraryPadShell", "MusicReadOnlyClient"])
     ]
 )

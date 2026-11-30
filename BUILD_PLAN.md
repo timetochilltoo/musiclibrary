@@ -396,6 +396,10 @@ Companion playback shows which saved music folders are offline. Folder
 checks run in the background. Reconnect and use **Check Playback Folders**,
 or choose a new folder for the same published root ID.
 
+Companion playback opens and prepares audio in the background. While a
+track opens, browsing and the current track remain available. Cancelling
+prevents the requested track from playing after the open returns.
+
 Store more than an absolute path:
 
 - storage-root ID plus relative path;

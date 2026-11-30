@@ -508,6 +508,16 @@ public struct PadAlbumDetailView: View {
 
     public var body: some View {
         List {
+            if let title = playback.openingTitle {
+                Section {
+                    if playback.isCancellingOpening {
+                        ProgressView("Finishing cancelled audio request…")
+                    } else {
+                        ProgressView("Opening \(title)…")
+                        Button("Cancel Opening") { playback.cancelOpening() }
+                    }
+                }
+            }
             Section("Edition") {
                 LabeledContent("Title", value: album.title)
                 if let editionLabel = album.editionLabel { LabeledContent("Edition", value: editionLabel) }
@@ -534,7 +544,7 @@ public struct PadAlbumDetailView: View {
                                     Button(playbackLabel(for: track)) {
                                         playOrPause(track)
                                     }
-                                    .disabled(ready == nil && !canPause)
+                                    .disabled(!canPause && (ready == nil || playback.openingTitle != nil))
                                 }
                                 Text(assetStatus(ready ?? resolutions.first))
                                     .font(.caption)
@@ -581,10 +591,14 @@ public struct PadAlbumDetailView: View {
         if playback.currentTrackID == track.id {
             playback.togglePause()
             if !playback.isPlaying { onSetResumePosition(track.id, playback.currentPosition) }
-        }
-        else {
-            if let currentTrackID = playback.currentTrackID { onSetResumePosition(currentTrackID, playback.currentPosition) }
-            if playback.play(track, roots: playbackRoots, resumingAt: resumePosition(track.id)) { onPlayed() }
+        } else {
+            Task {
+                if await playback.play(
+                    track, roots: playbackRoots, resumingAt: resumePosition(track.id), onReplaced: onSetResumePosition
+                ) {
+                    onPlayed()
+                }
+            }
         }
     }
 }

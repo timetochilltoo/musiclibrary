@@ -4,7 +4,31 @@ Last updated: 30 November 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — companion playback folder availability
+## Current resume — companion background audio opening
+
+`CompanionPlaybackController` now opens and prepares mapped audio on a
+serial background queue. The Pad shell shows the pending track and offers
+**Cancel Opening**. The active track and browsing remain available while a
+replacement opens. A successful replacement records the previous playhead
+at handover. A cancelled open drains the outstanding filesystem call
+before admitting another start, then releases any prepared player and its
+folder grant.
+
+The companion shell tests gate the preparation step through success,
+failure and cancellation. They check duplicate refusal, current-track
+preservation and the replacement callback. The background loader also
+refuses a symlink to a file outside a disposable mapped folder. The 20
+focused tests, 304 Debug tests, 293 Release tests, Swift build, iOS
+Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-companion-audio-opening-{focused,debug,release,build,ios}.log`.
+Live SMB timing and physical iPad playback remain unverified.
+
+Next review **companion error and resume behaviour when active playback
+stops decoding after a mapped folder disconnects**. The latest packaged
+Mac app is Music Library 0.72 build 73 with SQLite schema 17.
+See [the migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — companion playback folder availability
 
 The Pad shell checks saved playback folders in the background on launch,
 foreground entry, and through **Check Playback Folders**. Offline and
