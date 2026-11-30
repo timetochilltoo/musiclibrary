@@ -388,6 +388,10 @@ Companion refresh runs in the background and shows progress. Browsing
 continues with the verified local catalogue until a replacement is ready.
 Refresh and sharing-folder selection are disabled during an active refresh.
 
+The companion opens its verified catalogue before reopening the saved
+sharing folder. If the folder is unavailable, the user can reconnect and
+retry or choose the folder again while continuing to browse offline.
+
 Store more than an absolute path:
 
 - storage-root ID plus relative path;

@@ -350,5 +350,9 @@ guard rejects repeat submissions, and the existing catalogue remains
 available to browse until verified replacement completes. Launch-time cache
 opening and share manifest probes also run in the background.
 
-Next review persisted snapshot source bookmark access after companion relaunch,
-using disposable folders and preserving the local offline catalogue.
+On relaunch the companion opens the verified cache before resolving the
+saved sharing-folder bookmark in the background. An unavailable source
+offers retry and reselection. Existing bookmarks keep their on-disk format.
+
+Next review companion playback root availability when a saved SMB
+mapping cannot be reopened, using disposable roots and audio fixtures.

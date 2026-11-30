@@ -25,6 +25,8 @@ public struct PadLibraryView: View {
     @State private var isLoadingSnapshot = true
     @State private var snapshotRefresh: SnapshotRefresh
     @State private var sourceCheck: Task<Void, Never>?
+    @State private var sourceUnavailable = false
+    @State private var isSavingSnapshotSource = false
     private let client: SnapshotClient
     private let mappingStore: SMBRootMappingStore
     private let sourceStore: SnapshotSourceStore
@@ -53,17 +55,24 @@ public struct PadLibraryView: View {
                     }
                     if let sourceDirectory {
                         Text(sourceDirectory.path).font(.caption).foregroundStyle(.secondary)
+                    } else if sourceUnavailable {
+                        Text("The saved sharing folder is unavailable. Reconnect and retry, or choose the folder again.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Button("Retry Sharing Folder") { checkForNewerSource() }
+                            .disabled(sourceCheck != nil || isSavingSnapshotSource)
                     } else {
                         Text("Choose the published snapshot folder to refresh.").font(.caption).foregroundStyle(.secondary)
                     }
                     Button("Choose snapshot source") { isSelectingSnapshotSource = true }
-                        .disabled(isLoadingSnapshot || snapshotRefresh.isRefreshing)
+                        .disabled(isLoadingSnapshot || snapshotRefresh.isRefreshing || isSavingSnapshotSource)
                     Button("Refresh snapshot") { refreshSnapshot() }
-                        .disabled(sourceDirectory == nil || isLoadingSnapshot || snapshotRefresh.isRefreshing)
+                        .disabled(sourceDirectory == nil || isLoadingSnapshot || snapshotRefresh.isRefreshing || isSavingSnapshotSource)
                     if isLoadingSnapshot {
                         ProgressView("Opening local snapshot…")
                     } else if snapshotRefresh.isRefreshing {
                         ProgressView("Refreshing snapshot…")
+                    } else if isSavingSnapshotSource || (sourceDirectory == nil && sourceCheck != nil) {
+                        ProgressView("Opening sharing folder…")
                     } else if updateAvailable {
                         Text("A newer published snapshot is available.").font(.caption).foregroundStyle(.orange)
                     }
@@ -162,7 +171,6 @@ public struct PadLibraryView: View {
 
     private func loadState() async {
         mappings = (try? mappingStore.mappings()) ?? []
-        sourceDirectory = try? sourceStore.selectedDirectory()
         do { favouriteAlbumIDs = try preferenceStore.favouriteAlbumIDs() }
         catch { message = "Could not load device-local favourites: \(error.localizedDescription)" }
         do { recentlyPlayedAlbumIDs = try preferenceStore.recentlyPlayedAlbumIDs() }
@@ -193,16 +201,29 @@ public struct PadLibraryView: View {
     }
 
     private func selectSnapshotSource(_ result: Result<URL, Error>) {
-        guard !snapshotRefresh.isRefreshing else { return }
+        guard !snapshotRefresh.isRefreshing, !isSavingSnapshotSource else { return }
         do {
             let directory = try result.get()
-            try sourceStore.set(selectedDirectory: directory)
             cancelSourceCheck()
-            updateAvailable = false
-            sourceDirectory = directory
-            updateSnapshotStatus()
-            checkForNewerSource()
-            message = "Snapshot source saved. Refresh when ready."
+            isSavingSnapshotSource = true
+            let store = sourceStore
+            Task {
+                let saved = await Task.detached(priority: .userInitiated) {
+                    try store.set(selectedDirectory: directory)
+                }.result
+                isSavingSnapshotSource = false
+                switch saved {
+                case .success:
+                    sourceDirectory = directory
+                    sourceUnavailable = false
+                    updateAvailable = false
+                    updateSnapshotStatus()
+                    message = "Snapshot source saved. Refresh when ready."
+                case .failure(let error):
+                    message = "Could not save snapshot source: \(error.localizedDescription)"
+                }
+                checkForNewerSource()
+            }
         } catch { message = "Could not save snapshot source: \(error.localizedDescription)" }
     }
 
@@ -228,7 +249,7 @@ public struct PadLibraryView: View {
     }
 
     private func refreshSnapshot() {
-        guard let sourceDirectory, !isLoadingSnapshot, !snapshotRefresh.isRefreshing else { return }
+        guard let sourceDirectory, !isLoadingSnapshot, !snapshotRefresh.isRefreshing, !isSavingSnapshotSource else { return }
         cancelSourceCheck()
         snapshotRefresh.start(from: sourceDirectory) { result in
             switch result {
@@ -256,9 +277,25 @@ public struct PadLibraryView: View {
     }
 
     private func checkForNewerSource() {
-        guard let sourceDirectory, !isLoadingSnapshot, !snapshotRefresh.isRefreshing, sourceCheck == nil else { return }
+        guard !isLoadingSnapshot, !snapshotRefresh.isRefreshing, !isSavingSnapshotSource, sourceCheck == nil else { return }
         let cache = snapshotDirectory
+        let store = sourceStore
         sourceCheck = Task {
+            defer { if !Task.isCancelled { sourceCheck = nil } }
+            let selection = await Task.detached(priority: .utility) { try store.selectedDirectory() }.result
+            guard !Task.isCancelled else { return }
+            switch selection {
+            case .success(let directory):
+                if sourceDirectory != directory { updateAvailable = false }
+                sourceDirectory = directory
+                sourceUnavailable = false
+            case .failure:
+                sourceDirectory = nil
+                sourceUnavailable = true
+                updateAvailable = false
+            }
+            updateSnapshotStatus()
+            guard let sourceDirectory else { return }
             let newer = await Task.detached(priority: .utility) {
                 let access = sourceDirectory.startAccessingSecurityScopedResource()
                 defer { if access { sourceDirectory.stopAccessingSecurityScopedResource() } }
@@ -266,7 +303,6 @@ public struct PadLibraryView: View {
                 return (try? client.sourceManifestIsNewer(from: sourceDirectory)) ?? false
             }.value
             guard !Task.isCancelled else { return }
-            sourceCheck = nil
             updateAvailable = newer
         }
     }

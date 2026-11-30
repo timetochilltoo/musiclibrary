@@ -79,9 +79,50 @@ func snapshotSourceSelection() throws {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     let store = SnapshotSourceStore(url: file)
     try store.set(selectedDirectory: directory)
-    #expect(try store.selectedDirectory()?.standardizedFileURL == directory.standardizedFileURL)
+    let reopened = SnapshotSourceStore(url: file)
+    #expect(try reopened.selectedDirectory()?.standardizedFileURL == directory.standardizedFileURL)
     try store.clear()
-    #expect(try store.selectedDirectory() == nil)
+    #expect(try reopened.selectedDirectory() == nil)
+}
+
+@Test("Reopening a saved sharing folder preserves the offline cache through source loss and reselection",
+      arguments: [false, true])
+func unavailableSavedSnapshotSource(corruptBookmark: Bool) throws {
+    let root = FileManager.default.temporaryDirectory.appending(path: "SnapshotBookmark-\(UUID())")
+    let files = FileManager.default
+    defer { try? files.removeItem(at: root) }
+    let source = root.appending(path: "Source")
+    let cache = root.appending(path: "Cache")
+    let bookmark = root.appending(path: "source.bookmark")
+    try writeSnapshot("Offline album", sequence: 1, to: source)
+    try SnapshotSourceStore(url: bookmark).set(selectedDirectory: source)
+    let store = SnapshotSourceStore(url: bookmark)
+    let client = SnapshotClient(cacheDirectory: cache)
+    #expect(try client.update(from: #require(try store.selectedDirectory())))
+    let activeManifest = cache.appending(path: "manifest.json")
+    let verifiedBytes = try Data(contentsOf: activeManifest)
+
+    if corruptBookmark {
+        try Data([0]).write(to: bookmark)
+    } else {
+        try files.removeItem(at: source)
+    }
+    let unusableBookmark = try Data(contentsOf: bookmark)
+    #expect(throws: (any Error).self) { try store.selectedDirectory() }
+    #expect(try Data(contentsOf: bookmark) == unusableBookmark)
+    #expect(try Data(contentsOf: activeManifest) == verifiedBytes)
+    #expect(try SnapshotClient(cacheDirectory: cache).localCatalogue()?.albums.first?.title == "Offline album")
+
+    let replacement = root.appending(path: "Replacement")
+    let publication = try writeSnapshot("Reselected album", sequence: 1, to: replacement)
+    #expect(throws: (any Error).self) {
+        try store.set(selectedDirectory: replacement.appending(path: publication.fileName))
+    }
+    #expect(try Data(contentsOf: bookmark) == unusableBookmark)
+    try store.set(selectedDirectory: replacement)
+    let reopened = try #require(try SnapshotSourceStore(url: bookmark).selectedDirectory())
+    #expect(try client.update(from: reopened))
+    #expect(try client.localCatalogue()?.albums.first?.title == "Reselected album")
 }
 
 @Test("Verified local snapshot decodes albums and supports read-only search")

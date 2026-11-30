@@ -1,10 +1,32 @@
 # Music Library — Project Handoff
 
-Last updated: 28 November 2026
+Last updated: 30 November 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — companion background snapshot refresh
+## Current resume — companion saved sharing folder recovery
+
+The Pad shell opens its verified local catalogue before resolving the saved
+sharing folder on a background task. If the folder is unavailable or its
+bookmark cannot be resolved, the catalogue remains browseable and the shell
+offers retry or reselection. The companion also retries on foreground entry.
+`SnapshotSourceStore` keeps the existing minimal bookmark format, holds
+security-scoped access during creation and validation, and updates a stale
+resolved bookmark only if the saved selection still matches it.
+
+Temporary fixtures reopen a persisted bookmark in a new store, remove the
+source or corrupt its bookmark, verify cache preservation, and refresh from
+a replacement folder. The 25 focused tests, 301 Debug tests, 290 Release
+tests, Swift build, iOS Simulator build, and whitespace checks passed.
+Logs are at `/private/tmp/musiclibrary-companion-bookmark-{focused,debug,release,build,ios}.log`.
+A real iPad Files-provider grant and live SMB reconnection remain unverified.
+
+Next review **companion SMB playback-root availability when a saved mapping
+cannot be reopened**, using disposable roots and audio fixtures. The latest
+packaged Mac app is Music Library 0.72 build 73 with SQLite schema 17.
+See [the migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — companion background snapshot refresh
 
 `SnapshotRefresh` runs download, verification and activation off the main
 actor and returns the verified decoded catalogue to the Pad shell. The shell
