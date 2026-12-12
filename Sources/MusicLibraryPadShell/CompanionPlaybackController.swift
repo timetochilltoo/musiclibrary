@@ -13,6 +13,11 @@ struct CompanionPlaybackAlbum: Equatable {
     let title: String
 }
 
+struct CompanionPlaybackTime: Equatable {
+    let elapsedSeconds: Int
+    let durationSeconds: Int
+}
+
 @MainActor
 public final class CompanionPlaybackController: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published public private(set) var currentTrackID: String?
@@ -26,6 +31,7 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     private let prepare: CompanionAudioPreparation
     private let start: (AVAudioPlayer) -> Bool
     private let ended = PassthroughSubject<CompanionPlaybackEnd, Never>()
+    private let time = CurrentValueSubject<CompanionPlaybackTime?, Never>(nil)
     private var activeAudio: PreparedCompanionAudio?
     private var lastUsablePosition: TimeInterval?
     private var positionSampler: Task<Void, Never>?
@@ -44,6 +50,7 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     deinit { positionSampler?.cancel() }
 
     public var playbackEnded: AnyPublisher<CompanionPlaybackEnd, Never> { ended.eraseToAnyPublisher() }
+    var playbackTime: AnyPublisher<CompanionPlaybackTime?, Never> { time.eraseToAnyPublisher() }
 
     public var currentPosition: TimeInterval? {
         guard let player else { return nil }
@@ -141,6 +148,7 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
             if let currentTrackID, let currentPosition { onPaused(currentTrackID, currentPosition) }
         } else if start(player) {
             isPlaying = true
+            samplePosition()
         } else {
             finishPlayback(playerID: ObjectIdentifier(player), completed: false)
         }
@@ -161,6 +169,7 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
         currentTitle = "Nothing playing"
         currentAlbum = nil
         isPlaying = false
+        if time.value != nil { time.send(nil) }
     }
 
     public func dismissError() { errorMessage = nil }
@@ -177,7 +186,14 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     }
 
     func samplePosition() {
-        if isPlaying { lastUsablePosition = currentPosition }
+        guard isPlaying, let player else { return }
+        lastUsablePosition = currentPosition
+        let duration = player.duration
+        guard duration.isFinite, duration > 0,
+              let durationSeconds = Int(exactly: duration.rounded(.down)),
+              let elapsedSeconds = Int(exactly: min(lastUsablePosition ?? 0, duration).rounded(.down)) else { return }
+        let sample = CompanionPlaybackTime(elapsedSeconds: elapsedSeconds, durationSeconds: durationSeconds)
+        if time.value != sample { time.send(sample) }
     }
 
     nonisolated public func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {

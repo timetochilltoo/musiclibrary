@@ -23,7 +23,11 @@ struct PadPlaybackBar: View {
         VStack(alignment: .leading, spacing: 0) {
             if playback.currentTrackID != nil {
                 HStack(spacing: 12) {
-                    trackContext
+                    VStack(alignment: .leading, spacing: 0) {
+                        trackContext
+                        PadPlaybackTimeLabel(playback: playback)
+                            .padding(.leading, 48)
+                    }
                     Button {
                         playback.togglePause(onPaused: onPaused)
                     } label: {
@@ -107,5 +111,25 @@ struct PadPlaybackBar: View {
             .accessibilityElement(children: .combine)
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+    }
+}
+
+private struct PadPlaybackTimeLabel: View {
+    let playback: CompanionPlaybackController
+    @State private var time: CompanionPlaybackTime?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let time {
+                let pattern: Duration.TimeFormatStyle.Pattern = time.durationSeconds >= 3_600 ? .hourMinuteSecond : .minuteSecond
+                let elapsed = Duration.seconds(time.elapsedSeconds).formatted(.time(pattern: pattern))
+                let duration = Duration.seconds(time.durationSeconds).formatted(.time(pattern: pattern))
+                Text("\(elapsed) / \(duration)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .accessibilityLabel("Elapsed \(elapsed) of \(duration)")
+            }
+        }
+        .onReceive(playback.playbackTime) { time = $0 }
     }
 }

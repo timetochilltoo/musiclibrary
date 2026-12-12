@@ -4,7 +4,30 @@ Last updated: 12 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — playback bar artwork
+## Current resume — playback bar clock
+
+The iPad playback bar shows elapsed time and duration below the playing
+track and edition. It uses the active audio player's duration and the
+existing one-second sampler, including the restored playhead when a
+track resumes. Pause holds the display. Playback replacement and stop
+clear the previous sample. Only the time label receives clock updates.
+
+The 5 focused tests, 317 Debug tests, 306 Release tests, Swift build,
+iOS Simulator build and whitespace checks passed. The playback tests
+cover ticking, stable pause, resuming at a saved position and stopping.
+Logs are at `/private/tmp/musiclibrary-player-time-{focused,debug,release,build,ios}.log`.
+
+On a disposable iPad Simulator, a synthetic silent track advanced from
+1:18 to 1:22 with a fixed 6:12 duration. A separate launch paused at the
+restored position of 1:12. Physical iPad and mapped SMB audio remain
+unverified for this slice.
+
+Next review **scrubbing the current track from the iPad playback bar**.
+Preserve paused state and use the chosen position for local resume.
+The latest packaged Mac app is Music Library 0.72 build 73 with SQLite
+schema 17. See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — playback bar artwork
 
 The iPad playback bar shows a 36-point cover for the playing edition.
 It resolves the cover reference from the current snapshot and reuses the

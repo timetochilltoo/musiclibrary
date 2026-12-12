@@ -93,14 +93,19 @@ func companionPauseSavesPosition() async throws {
     let item = track(id: "playing")
     let roots: [String: SMBRootAvailability] = ["music": .available(FileManager.default.temporaryDirectory)]
     var activePlayer: AVAudioPlayer?
-    let controller = CompanionPlaybackController(prepare: { _, _, _ in
-        PreparedCompanionAudio(player: try AVAudioPlayer(data: resumableWave))
+    let controller = CompanionPlaybackController(prepare: { _, _, position in
+        let player = try AVAudioPlayer(data: resumableWave)
+        if let position { player.currentTime = position }
+        return PreparedCompanionAudio(player: player)
     }, start: { player in
         activePlayer = player
         return true
     })
     defer { controller.stop() }
 
+    var times: [CompanionPlaybackTime?] = []
+    let subscription = controller.playbackTime.sink { times.append($0) }
+    defer { subscription.cancel() }
     var savedPositions: [String: TimeInterval] = [:]
     var saveCount = 0
     let save: (String, TimeInterval) -> Void = { id, position in
@@ -111,16 +116,33 @@ func companionPauseSavesPosition() async throws {
     #expect(saveCount == 0)
 
     try #require(await controller.play(item, roots: roots))
+    let startTime = CompanionPlaybackTime(elapsedSeconds: 0, durationSeconds: 6)
+    let pausedTime = CompanionPlaybackTime(elapsedSeconds: 2, durationSeconds: 6)
+    #expect(times == [nil, startTime])
     let player = try #require(activePlayer)
+    player.currentTime = 1.25
+    controller.samplePosition()
+    controller.samplePosition()
+    let firstTick = CompanionPlaybackTime(elapsedSeconds: 1, durationSeconds: 6)
+    #expect(times == [nil, startTime, firstTick])
     player.currentTime = 2.5
     controller.togglePause(onPaused: save)
     #expect(!controller.isPlaying)
     #expect(savedPositions == [item.id: 2.5])
     #expect(saveCount == 1)
+    controller.samplePosition()
+    #expect(times == [nil, startTime, firstTick, pausedTime])
 
     controller.togglePause(onPaused: save)
     #expect(controller.isPlaying)
     #expect(saveCount == 1)
+    #expect(times == [nil, startTime, firstTick, pausedTime])
+
+    try #require(await controller.play(track(id: "replacement"), roots: roots, resumingAt: 4.5))
+    let replacementTime = CompanionPlaybackTime(elapsedSeconds: 4, durationSeconds: 6)
+    #expect(times == [nil, startTime, firstTick, pausedTime, nil, replacementTime])
+    controller.stop()
+    #expect(times == [nil, startTime, firstTick, pausedTime, nil, replacementTime, nil])
 }
 
 @MainActor
