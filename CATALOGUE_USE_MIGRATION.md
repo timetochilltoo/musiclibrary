@@ -397,3 +397,4 @@ details. It shows the active track and Pause or Resume, with progress and
 cancellation during an audio open. Pausing saves the device-local playhead.
 The bar shows the playing album and opens its details by stable catalogue
 ID, even if the Albums search or favourites filter hides it.
+It also shows the playing edition’s verified local cover when available.

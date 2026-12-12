@@ -1,3 +1,4 @@
+import MusicReadOnlyClient
 import SwiftUI
 
 extension EnvironmentValues {
@@ -7,7 +8,7 @@ extension EnvironmentValues {
 struct PadPlaybackBar: View {
     @ObservedObject var playback: CompanionPlaybackController
     let visibleAlbumID: String?
-    let catalogueTitle: (String) -> String?
+    let catalogueAlbum: (String) -> ReadOnlyAlbum?
     let onOpenAlbum: (String) -> Void
     let onPaused: (String, TimeInterval) -> Void
 
@@ -67,14 +68,14 @@ struct PadPlaybackBar: View {
     }
 
     @ViewBuilder private var trackContext: some View {
-        let album = playback.currentAlbum
-        let albumTitle = album.flatMap { catalogueTitle($0.id) }
-        if let album, let albumTitle, album.id != visibleAlbumID {
+        let playingAlbum = playback.currentAlbum
+        let album = playingAlbum.flatMap { catalogueAlbum($0.id) }
+        if let album, album.id != visibleAlbumID {
             Button {
                 onOpenAlbum(album.id)
             } label: {
                 HStack(spacing: 8) {
-                    trackLabel(albumTitle: albumTitle)
+                    trackLabel(albumTitle: album.displayTitle, cover: album.coverThumbnail)
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -85,17 +86,13 @@ struct PadPlaybackBar: View {
             .buttonStyle(.plain)
             .accessibilityHint("Opens the playing album")
         } else {
-            trackLabel(albumTitle: albumTitle ?? album?.title)
+            trackLabel(albumTitle: album?.displayTitle ?? playingAlbum?.title, cover: album?.coverThumbnail)
         }
     }
 
-    private func trackLabel(albumTitle: String?) -> some View {
+    private func trackLabel(albumTitle: String?, cover: SnapshotCoverReference?) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: "music.note")
-                .foregroundStyle(.secondary)
-                .frame(width: 36, height: 36)
-                .background(.quaternary, in: .rect(cornerRadius: 8))
-                .accessibilityHidden(true)
+            PadAlbumCover(reference: cover, size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 Text(playback.currentTitle)
                     .font(.subheadline.weight(.semibold))

@@ -1,10 +1,31 @@
 # Music Library — Project Handoff
 
-Last updated: 1 December 2026
+Last updated: 12 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — playing album shortcut
+## Current resume — playback bar artwork
+
+The iPad playback bar shows a 36-point cover for the playing edition.
+It resolves the cover reference from the current snapshot and reuses the
+verified local artwork loader and decoded-image cache used by Albums.
+The music note appears when the album or its cover is unavailable. The
+album shortcut and playback controls retain their existing behavior.
+
+The 9 focused tests, 317 Debug tests, 306 Release tests, Swift build,
+iOS Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-player-cover-{focused,debug,release,build,ios}.log`.
+A disposable iPad Simulator rendered verified artwork and the music-note
+fallback for both absent and damaged covers, with the album filtered out
+of the browser. The fixture simulated playback. Physical iPad playback
+remains unverified for this slice.
+
+Next review **showing elapsed time and duration in the iPad playback
+bar**. Reuse the current player’s time sampling and keep the controls
+compact. The latest packaged Mac app is Music Library 0.72 build 73
+with SQLite schema 17. See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — playing album shortcut
 
 The iPad playback bar shows the playing album and edition under the track
 title. Tap the title area to open that edition using the same catalogue

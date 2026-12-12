@@ -138,7 +138,7 @@ public struct PadLibraryView: View {
         PadPlaybackBar(
             playback: playback,
             visibleAlbumID: visibleAlbumID,
-            catalogueTitle: { album(withID: $0)?.displayTitle },
+            catalogueAlbum: album(withID:),
             onOpenAlbum: { albumID in
                 if album(withID: albumID) != nil { albumPath = [albumID] }
             },
