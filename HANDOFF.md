@@ -4,7 +4,30 @@ Last updated: 12 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — playback bar clock
+## Current resume — playback bar scrubber
+
+The iPad playback bar has a native timeline slider with elapsed time and
+duration. Dragging previews the selected time and release seeks on the
+active audio session. A drag from an old session cannot change a
+replacement track, even if the track ID matches. Seeking preserves the
+play or pause state and saves the new position locally. Moving to the
+beginning clears the previous saved position. Very short audio keeps its
+time labels. Seeks at the end stop just before EOF to preserve pause.
+
+The 6 focused tests, 318 Debug tests, 307 Release tests, Swift build,
+iOS Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-player-scrub-{focused,debug,release,build,ios}.log`.
+The final iOS build log ends in `-final-ios.log`. A disposable simulator
+fixture drove the slider’s binding and edit callbacks with a silent
+track. It displayed 3:26 of 6:12 while paused and saved 206 seconds on
+release. Physical touch input and SMB audio remain unverified.
+
+Next review **previous and next track controls for the playing disc**.
+Reuse the existing audio opening and resume flow. The latest packaged
+Mac app is Music Library 0.72 build 73 with SQLite schema 17. See the
+[migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — playback bar clock
 
 The iPad playback bar shows elapsed time and duration below the playing
 track and edition. It uses the active audio player's duration and the

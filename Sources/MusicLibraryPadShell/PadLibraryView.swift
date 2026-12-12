@@ -142,7 +142,7 @@ public struct PadLibraryView: View {
             onOpenAlbum: { albumID in
                 if album(withID: albumID) != nil { albumPath = [albumID] }
             },
-            onPaused: { setResumePosition($1, for: $0) }
+            onSavePosition: { setResumePosition($1, for: $0) }
         )
     }
 

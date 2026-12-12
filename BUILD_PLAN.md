@@ -1241,6 +1241,7 @@ After the Mac milestones stabilize, apply the same album identity and browsing h
 - Show the playing album and edition below the track. Let listeners open that edition directly, including when the current search or filter hides it. Opening album details leaves playback running.
 - Show the playing edition’s cover from the verified offline cache. Keep the music-note placeholder when its artwork is unavailable.
 - Show elapsed time and duration in the playback bar, including when a track is paused or resumed from a saved position.
+- Let listeners scrub the active track. Preview the target time while dragging, apply the seek on release, and keep the current pause or play state.
 - iPad visual/device verification is a separate milestone. Do not mark it complete based on a Mac build.
 
 ### 12.15 Implementation architecture and change boundaries

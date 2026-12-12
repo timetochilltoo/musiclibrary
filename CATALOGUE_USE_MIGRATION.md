@@ -399,4 +399,5 @@ The bar shows the playing album and opens its details by stable catalogue
 ID, even if the Albums search or favourites filter hides it.
 It also shows the playing edition’s verified local cover when available.
 Elapsed time and duration come from the active audio player. The elapsed
-label holds its value while paused.
+label holds its value while paused. A seek updates the device-local resume
+position and preserves playback or pause state.

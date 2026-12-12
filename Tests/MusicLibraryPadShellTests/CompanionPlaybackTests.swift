@@ -116,14 +116,15 @@ func companionPauseSavesPosition() async throws {
     #expect(saveCount == 0)
 
     try #require(await controller.play(item, roots: roots))
-    let startTime = CompanionPlaybackTime(elapsedSeconds: 0, durationSeconds: 6)
-    let pausedTime = CompanionPlaybackTime(elapsedSeconds: 2, durationSeconds: 6)
+    let sessionID = try #require((times.last ?? nil)?.sessionID)
+    let startTime = CompanionPlaybackTime(sessionID: sessionID, elapsed: 0, duration: 6)
+    let pausedTime = CompanionPlaybackTime(sessionID: sessionID, elapsed: 2.5, duration: 6)
     #expect(times == [nil, startTime])
     let player = try #require(activePlayer)
     player.currentTime = 1.25
     controller.samplePosition()
     controller.samplePosition()
-    let firstTick = CompanionPlaybackTime(elapsedSeconds: 1, durationSeconds: 6)
+    let firstTick = CompanionPlaybackTime(sessionID: sessionID, elapsed: 1.25, duration: 6)
     #expect(times == [nil, startTime, firstTick])
     player.currentTime = 2.5
     controller.togglePause(onPaused: save)
@@ -139,10 +140,56 @@ func companionPauseSavesPosition() async throws {
     #expect(times == [nil, startTime, firstTick, pausedTime])
 
     try #require(await controller.play(track(id: "replacement"), roots: roots, resumingAt: 4.5))
-    let replacementTime = CompanionPlaybackTime(elapsedSeconds: 4, durationSeconds: 6)
+    let replacementID = try #require((times.last ?? nil)?.sessionID)
+    #expect(replacementID != sessionID)
+    let replacementTime = CompanionPlaybackTime(sessionID: replacementID, elapsed: 4.5, duration: 6)
     #expect(times == [nil, startTime, firstTick, pausedTime, nil, replacementTime])
     controller.stop()
     #expect(times == [nil, startTime, firstTick, pausedTime, nil, replacementTime, nil])
+}
+
+@MainActor
+@Test("Seeking saves the new position, preserves pause and ignores a retired session")
+func companionSeek() async throws {
+    let item = track(id: "playing")
+    let roots: [String: SMBRootAvailability] = ["music": .available(FileManager.default.temporaryDirectory)]
+    let controller = CompanionPlaybackController(prepare: { _, _, _ in
+        PreparedCompanionAudio(player: try AVAudioPlayer(data: resumableWave))
+    }, start: { _ in true })
+    defer { controller.stop() }
+
+    var time: CompanionPlaybackTime?
+    let subscription = controller.playbackTime.sink { time = $0 }
+    defer { subscription.cancel() }
+    var savedIDs: [String] = []
+    var savedPositions: [TimeInterval?] = []
+    let save: (String, TimeInterval?) -> Void = { id, position in
+        savedIDs.append(id)
+        savedPositions.append(position)
+    }
+
+    try #require(await controller.play(item, roots: roots))
+    let sessionID = try #require(time?.sessionID)
+    controller.seek(to: 4, sessionID: sessionID, onSeek: save)
+    #expect(controller.isPlaying)
+    controller.togglePause()
+    controller.seek(to: 1.25, sessionID: sessionID, onSeek: save)
+    #expect(!controller.isPlaying)
+    #expect(time?.elapsed == 1.25)
+    #expect(controller.currentPosition == 1.25)
+    controller.seek(to: -.infinity, sessionID: sessionID, onSeek: save)
+    controller.seek(to: -1, sessionID: sessionID, onSeek: save)
+    #expect(time?.elapsed == 0)
+    #expect(controller.currentPosition == nil)
+    controller.seek(to: 99, sessionID: sessionID, onSeek: save)
+    #expect(time?.elapsed == 5.9)
+    #expect(savedPositions == [4, 1.25, nil, 5.9])
+    #expect(savedIDs == Array(repeating: item.id, count: 4))
+
+    try #require(await controller.play(item, roots: roots))
+    controller.seek(to: 2, sessionID: sessionID, onSeek: save)
+    #expect(time?.elapsed == 0)
+    #expect(savedIDs.count == 4)
 }
 
 @MainActor

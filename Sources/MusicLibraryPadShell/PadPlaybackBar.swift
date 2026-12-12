@@ -10,7 +10,7 @@ struct PadPlaybackBar: View {
     let visibleAlbumID: String?
     let catalogueAlbum: (String) -> ReadOnlyAlbum?
     let onOpenAlbum: (String) -> Void
-    let onPaused: (String, TimeInterval) -> Void
+    let onSavePosition: (String, TimeInterval?) -> Void
 
     var body: some View {
         if playback.currentTrackID != nil || playback.openingTitle != nil {
@@ -23,13 +23,9 @@ struct PadPlaybackBar: View {
         VStack(alignment: .leading, spacing: 0) {
             if playback.currentTrackID != nil {
                 HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        trackContext
-                        PadPlaybackTimeLabel(playback: playback)
-                            .padding(.leading, 48)
-                    }
+                    trackContext
                     Button {
-                        playback.togglePause(onPaused: onPaused)
+                        playback.togglePause { onSavePosition($0, $1) }
                     } label: {
                         Label(playback.isPlaying ? "Pause" : "Resume",
                               systemImage: playback.isPlaying ? "pause.fill" : "play.fill")
@@ -40,6 +36,7 @@ struct PadPlaybackBar: View {
                     }
                     .buttonStyle(.plain)
                 }
+                PadPlaybackScrubber(playback: playback, onSavePosition: onSavePosition)
             }
             if let title = playback.openingTitle {
                 if playback.currentTrackID != nil { Divider() }
@@ -114,22 +111,68 @@ struct PadPlaybackBar: View {
     }
 }
 
-private struct PadPlaybackTimeLabel: View {
+private struct PadPlaybackScrubber: View {
     let playback: CompanionPlaybackController
+    let onSavePosition: (String, TimeInterval?) -> Void
     @State private var time: CompanionPlaybackTime?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let time {
-                let pattern: Duration.TimeFormatStyle.Pattern = time.durationSeconds >= 3_600 ? .hourMinuteSecond : .minuteSecond
-                let elapsed = Duration.seconds(time.elapsedSeconds).formatted(.time(pattern: pattern))
-                let duration = Duration.seconds(time.durationSeconds).formatted(.time(pattern: pattern))
-                Text("\(elapsed) / \(duration)")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel("Elapsed \(elapsed) of \(duration)")
+                PadPlaybackTimeline(time: time) { position in
+                    playback.seek(to: position, sessionID: time.sessionID, onSeek: onSavePosition)
+                }
+                .id(time.sessionID)
             }
         }
         .onReceive(playback.playbackTime) { time = $0 }
+    }
+}
+
+private struct PadPlaybackTimeline: View {
+    let time: CompanionPlaybackTime
+    let onSeek: (TimeInterval) -> Void
+    @State private var isDragging = false
+    @State private var dragPosition: TimeInterval?
+
+    private var position: Binding<TimeInterval> {
+        Binding(
+            get: { dragPosition ?? time.elapsed },
+            set: { position in
+                if isDragging { dragPosition = position }
+                else { onSeek(position) }
+            }
+        )
+    }
+
+    var body: some View {
+        let pattern: Duration.TimeFormatStyle.Pattern = time.duration >= 3_600 ? .hourMinuteSecond : .minuteSecond
+        let elapsed = Duration.seconds((dragPosition ?? time.elapsed).rounded(.down)).formatted(.time(pattern: pattern))
+        let duration = Duration.seconds(time.duration.rounded(.down)).formatted(.time(pattern: pattern))
+        VStack(spacing: 0) {
+            if time.duration >= 1 {
+                Slider(value: position, in: 0...time.duration, onEditingChanged: setDragging)
+                .accessibilityLabel("Playback position")
+                .accessibilityValue("\(elapsed) of \(duration)")
+            }
+            HStack {
+                Text(elapsed)
+                Spacer()
+                Text(duration)
+            }
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Elapsed \(elapsed) of \(duration)")
+            .accessibilityHidden(time.duration >= 1)
+        }
+    }
+
+    private func setDragging(_ editing: Bool) {
+        isDragging = editing
+        if !editing, let dragPosition {
+            self.dragPosition = nil
+            onSeek(dragPosition)
+        }
     }
 }

@@ -14,8 +14,9 @@ struct CompanionPlaybackAlbum: Equatable {
 }
 
 struct CompanionPlaybackTime: Equatable {
-    let elapsedSeconds: Int
-    let durationSeconds: Int
+    let sessionID: UUID
+    let elapsed: TimeInterval
+    let duration: TimeInterval
 }
 
 @MainActor
@@ -154,6 +155,20 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
         }
     }
 
+    func seek(to requested: TimeInterval, sessionID: UUID, onSeek: (String, TimeInterval?) -> Void) {
+        guard let activeAudio, activeAudio.id == sessionID, let currentTrackID,
+              requested.isFinite else { return }
+        let player = activeAudio.player
+        let duration = player.duration
+        guard duration.isFinite, duration >= 1 else { return }
+        // Keep the decoder before EOF, including when the slider is dragged all the way right.
+        let position = min(max(requested, 0), duration - 0.1)
+        player.currentTime = position
+        lastUsablePosition = position > 0 ? position : nil
+        publishTime()
+        onSeek(currentTrackID, lastUsablePosition)
+    }
+
     public func stop() {
         cancelOpening()
         stopActiveAudio()
@@ -186,13 +201,16 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     }
 
     func samplePosition() {
-        guard isPlaying, let player else { return }
+        guard isPlaying else { return }
         lastUsablePosition = currentPosition
-        let duration = player.duration
-        guard duration.isFinite, duration > 0,
-              let durationSeconds = Int(exactly: duration.rounded(.down)),
-              let elapsedSeconds = Int(exactly: min(lastUsablePosition ?? 0, duration).rounded(.down)) else { return }
-        let sample = CompanionPlaybackTime(elapsedSeconds: elapsedSeconds, durationSeconds: durationSeconds)
+        publishTime()
+    }
+
+    private func publishTime() {
+        guard let activeAudio else { return }
+        let duration = activeAudio.player.duration
+        guard duration.isFinite, duration > 0 else { return }
+        let sample = CompanionPlaybackTime(sessionID: activeAudio.id, elapsed: min(lastUsablePosition ?? 0, duration), duration: duration)
         if time.value != sample { time.send(sample) }
     }
 
@@ -230,6 +248,7 @@ typealias CompanionAudioPreparation = @Sendable (URL, URL, TimeInterval?) async 
 // accesses the player after transfer. This value also owns the folder grant.
 final class PreparedCompanionAudio: @unchecked Sendable {
     private static let queue = DispatchQueue(label: "MusicLibrary.companion-audio-open", qos: .userInitiated)
+    let id = UUID()
     let player: AVAudioPlayer
     private let scopedRoot: URL?
 
