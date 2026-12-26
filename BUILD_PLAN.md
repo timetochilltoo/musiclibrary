@@ -1246,6 +1246,7 @@ After the Mac milestones stabilize, apply the same album identity and browsing h
 - After a track finishes successfully, play the next mapped track on the same disc from its beginning. Stop at the disc boundary.
 - Offer Play Disc in album detail. Begin at the selected disc’s first mapped track, with the button disabled when the disc has no mapped audio.
 - Mark the active track in album detail with a highlighted row and a Playing or Paused label.
+- Provide a Jump to Active Track action in album detail so listeners can find the current row in long track lists.
 - iPad visual/device verification is a separate milestone. Do not mark it complete based on a Mac build.
 
 ### 12.15 Implementation architecture and change boundaries

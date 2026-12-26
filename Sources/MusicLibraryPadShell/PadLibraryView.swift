@@ -609,6 +609,7 @@ public struct PadAlbumDetailView: View {
     public let onSetResumePosition: (String, TimeInterval?) -> Void
     private let checkedRoots: [String: SMBRootAvailability]?
     @Environment(\.padShowsPlaybackBar) private var showsPlaybackBar
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var independentlyCheckedRoots: [String: SMBRootAvailability] = [:]
 
     public init(album: ReadOnlyAlbum, mappings: [SMBRootMapping] = [], playback: CompanionPlaybackController, isFavourite: Bool = false, onSetFavourite: @escaping (Bool) -> Void = { _ in }, onPlayed: @escaping () -> Void = {}, resumePosition: @escaping (String) -> TimeInterval? = { _ in nil }, onSetResumePosition: @escaping (String, TimeInterval?) -> Void = { _, _ in }, checkedRoots: [String: SMBRootAvailability]? = nil) {
@@ -626,6 +627,35 @@ public struct PadAlbumDetailView: View {
     private var playbackRoots: [String: SMBRootAvailability] { checkedRoots ?? independentlyCheckedRoots }
 
     public var body: some View {
+        ScrollViewReader { proxy in
+            trackList
+                .toolbar {
+                    if let trackID = playback.currentTrackID,
+                       album.discs.contains(where: { $0.tracks.contains { $0.id == trackID } }) {
+                        Button("Jump to Active Track", systemImage: "scope") {
+                            withAnimation(reduceMotion ? nil : .easeInOut) {
+                                proxy.scrollTo(trackID, anchor: .center)
+                            }
+                        }
+                        .labelStyle(.iconOnly)
+                    }
+                    Button(isFavourite ? "Remove Favourite" : "Add Favourite", systemImage: isFavourite ? "star.fill" : "star") {
+                        onSetFavourite(!isFavourite)
+                    }
+                }
+        }
+        .navigationTitle(album.displayTitle)
+        .task(id: mappings) {
+            guard checkedRoots == nil else { return }
+            let savedMappings = mappings
+            let roots = await Task.detached(priority: .utility) {
+                SMBRootMapping.checkAvailability(of: savedMappings)
+            }.value
+            if !Task.isCancelled { independentlyCheckedRoots = roots }
+        }
+    }
+
+    private var trackList: some View {
         List {
             if !showsPlaybackBar, let title = playback.openingTitle {
                 Section {
@@ -668,23 +698,10 @@ public struct PadAlbumDetailView: View {
                         .disabled(!canPlayDisc)
                         ForEach(disc.tracks) { track in
                             trackRow(track)
+                                .id(track.id)
                         }
                     }
                 }
-            }
-        }
-        .navigationTitle(album.displayTitle)
-        .task(id: mappings) {
-            guard checkedRoots == nil else { return }
-            let savedMappings = mappings
-            let roots = await Task.detached(priority: .utility) {
-                SMBRootMapping.checkAvailability(of: savedMappings)
-            }.value
-            if !Task.isCancelled { independentlyCheckedRoots = roots }
-        }
-        .toolbar {
-            Button(isFavourite ? "Remove Favourite" : "Add Favourite", systemImage: isFavourite ? "star.fill" : "star") {
-                onSetFavourite(!isFavourite)
             }
         }
     }
