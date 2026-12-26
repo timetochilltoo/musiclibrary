@@ -300,6 +300,22 @@ func pendingCompanionAudioOpen(outcome: OpenOutcome) async throws {
     #expect(controller.currentAlbum == nil)
 }
 
+@Test("Play Disc starts at the first track with mapped audio in published order")
+func companionDiscFirstTrack() {
+    let root = FileManager.default.temporaryDirectory
+    let roots: [String: SMBRootAvailability] = ["music": .available(root), "offline": .offline]
+    let physical = ReadOnlyTrack(id: "physical", number: 1, title: "Physical")
+    let offline = ReadOnlyTrack(id: "offline", number: 2, title: "Offline", assets: [
+        .init(storageRootID: "offline", relativePath: "track.wav", availability: "available")
+    ])
+    let firstMapped = track(id: "first-mapped")
+    let disc = ReadOnlyDisc(id: "disc", number: 1, tracks: [physical, offline, firstMapped, track(id: "later")])
+
+    #expect(disc.firstMappedTrack(using: roots) == firstMapped)
+    #expect(disc.firstMappedTrack(using: [:]) == nil)
+    #expect(ReadOnlyDisc(id: "empty", number: 2).firstMappedTrack(using: roots) == nil)
+}
+
 @Test("Previous and Next skip unavailable tracks and stop at disc boundaries")
 func companionDiscNeighbors() {
     let root = FileManager.default.temporaryDirectory

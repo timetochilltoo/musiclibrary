@@ -655,6 +655,17 @@ public struct PadAlbumDetailView: View {
             if !album.discs.isEmpty {
                 ForEach(album.discs) { disc in
                     Section(disc.title ?? "Disc \(disc.number)") {
+                        let firstTrack = disc.firstMappedTrack(using: playbackRoots)
+                        let canPlayDisc = firstTrack != nil && playback.openingTitle == nil
+                        Button {
+                            if let firstTrack { startTrack(firstTrack, fromBeginning: true) }
+                        } label: {
+                            Label("Play Disc", systemImage: "play.fill")
+                                .foregroundStyle(canPlayDisc ? Color.accentColor : Color.secondary)
+                        }
+                        .tint(canPlayDisc ? .accentColor : .secondary)
+                        .accessibilityLabel("Play Disc \(disc.number)")
+                        .disabled(!canPlayDisc)
                         ForEach(disc.tracks) { track in
                             let resolutions = track.assets.map { $0.resolve(using: playbackRoots) }
                             let ready = resolutions.first { if case .mapped = $0 { true } else { false } }
@@ -714,16 +725,22 @@ public struct PadAlbumDetailView: View {
         if playback.currentTrackID == track.id {
             playback.togglePause { id, position in onSetResumePosition(id, position) }
         } else {
-            Task {
-                if await playback.play(
-                    track, album: .init(id: album.id, title: album.displayTitle),
-                    roots: playbackRoots, resumingAt: resumePosition(track.id),
-                    onReplaced: { id, position in
-                        if let position { onSetResumePosition(id, position) }
-                    }
-                ) {
-                    onPlayed()
+            startTrack(track)
+        }
+    }
+
+    private func startTrack(_ track: ReadOnlyTrack, fromBeginning: Bool = false) {
+        Task {
+            if await playback.play(
+                track, album: .init(id: album.id, title: album.displayTitle),
+                roots: playbackRoots, resumingAt: fromBeginning ? nil : resumePosition(track.id),
+                onReplaced: { id, position in
+                    if fromBeginning && id == track.id { return }
+                    if let position { onSetResumePosition(id, position) }
                 }
+            ) {
+                if fromBeginning { onSetResumePosition(track.id, nil) }
+                onPlayed()
             }
         }
     }

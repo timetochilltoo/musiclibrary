@@ -4,7 +4,28 @@ Last updated: 27 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — automatic disc playback
+## Current resume — Play Disc in album detail
+
+Each disc in iPad album detail has a Play Disc action. It selects the
+first track with mapped audio, starts from zero, and clears its saved
+resume position after the new playback starts. Each button is disabled
+while audio is opening or when its disc has no mapped tracks. Play Disc
+uses the same asset resolution and open flow as individual track play.
+
+The 9 focused tests, 321 Debug tests, 310 Release tests, Swift build,
+iPad Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-play-disc-{focused,debug,release,build,ios}.log`.
+The disposable iPad Simulator invoked Play Disc programmatically. It
+skipped a physical-only first track, started the next track at 0:00,
+cleared its saved position, and recorded one start. Physical touch input
+and SMB audio remain unverified.
+
+Next review **indicating the active track in iPad album detail** so
+listeners can follow disc playback and distinguish playing from paused.
+The latest packaged Mac app is Music Library 0.72 build 73 with SQLite
+schema 17. See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — automatic disc playback
 
 The iPad companion advances after a successful track finish. It follows
 the current snapshot’s disc order, skips tracks without mapped audio, and

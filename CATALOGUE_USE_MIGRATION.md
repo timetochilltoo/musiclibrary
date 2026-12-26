@@ -403,3 +403,4 @@ label holds its value while paused. A seek updates the device-local resume
 position and preserves playback or pause state.
 Previous and Next move between tracks with mapped audio on the playing disc.
 A natural finish advances to the next mapped track on the disc from its beginning.
+Album detail offers Play Disc to start from the first mapped track of a selected disc.

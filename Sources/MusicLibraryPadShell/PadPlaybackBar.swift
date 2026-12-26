@@ -5,6 +5,21 @@ extension EnvironmentValues {
     @Entry var padShowsPlaybackBar = false
 }
 
+extension ReadOnlyTrack {
+    func hasMappedAudio(using roots: [String: SMBRootAvailability]) -> Bool {
+        assets.contains {
+            if case .mapped = $0.resolve(using: roots) { return true }
+            return false
+        }
+    }
+}
+
+extension ReadOnlyDisc {
+    func firstMappedTrack(using roots: [String: SMBRootAvailability]) -> ReadOnlyTrack? {
+        tracks.first { $0.hasMappedAudio(using: roots) }
+    }
+}
+
 struct CompanionDiscNeighbors {
     var previous: ReadOnlyTrack?
     var next: ReadOnlyTrack?
@@ -12,14 +27,8 @@ struct CompanionDiscNeighbors {
     init(album: ReadOnlyAlbum?, trackID: String, roots: [String: SMBRootAvailability]) {
         guard let disc = album?.discs.first(where: { $0.tracks.contains { $0.id == trackID } }),
               let index = disc.tracks.firstIndex(where: { $0.id == trackID }) else { return }
-        func isPlayable(_ track: ReadOnlyTrack) -> Bool {
-            track.assets.contains {
-                if case .mapped = $0.resolve(using: roots) { return true }
-                return false
-            }
-        }
-        previous = disc.tracks[..<index].reversed().first(where: isPlayable)
-        next = disc.tracks.dropFirst(index + 1).first(where: isPlayable)
+        previous = disc.tracks[..<index].reversed().first { $0.hasMappedAudio(using: roots) }
+        next = disc.tracks.dropFirst(index + 1).first { $0.hasMappedAudio(using: roots) }
     }
 }
 

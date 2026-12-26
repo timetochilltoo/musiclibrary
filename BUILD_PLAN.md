@@ -1244,6 +1244,7 @@ After the Mac milestones stabilize, apply the same album identity and browsing h
 - Let listeners scrub the active track. Preview the target time while dragging, apply the seek on release, and keep the current pause or play state.
 - Offer Previous and Next in the playback bar. Follow the published track order within the playing disc and skip tracks without mapped audio.
 - After a track finishes successfully, play the next mapped track on the same disc from its beginning. Stop at the disc boundary.
+- Offer Play Disc in album detail. Begin at the selected disc’s first mapped track, with the button disabled when the disc has no mapped audio.
 - iPad visual/device verification is a separate milestone. Do not mark it complete based on a Mac build.
 
 ### 12.15 Implementation architecture and change boundaries
