@@ -667,23 +667,7 @@ public struct PadAlbumDetailView: View {
                         .accessibilityLabel("Play Disc \(disc.number)")
                         .disabled(!canPlayDisc)
                         ForEach(disc.tracks) { track in
-                            let resolutions = track.assets.map { $0.resolve(using: playbackRoots) }
-                            let ready = resolutions.first { if case .mapped = $0 { true } else { false } }
-                            let canPause = playback.currentTrackID == track.id && playback.isPlaying
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack {
-                                    Text("\(track.number). \(track.title)")
-                                    if let rating = track.rating { Text("\(rating)★").font(.caption).foregroundStyle(.secondary) }
-                                    Spacer()
-                                    Button(playbackLabel(for: track)) {
-                                        playOrPause(track)
-                                    }
-                                    .disabled(!canPause && (ready == nil || playback.openingTitle != nil))
-                                }
-                                Text(assetStatus(ready ?? resolutions.first))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
+                            trackRow(track)
                         }
                     }
                 }
@@ -705,6 +689,35 @@ public struct PadAlbumDetailView: View {
         }
     }
 
+    private func trackRow(_ track: ReadOnlyTrack) -> some View {
+        let resolutions = track.assets.map { $0.resolve(using: playbackRoots) }
+        let ready = resolutions.first { if case .mapped = $0 { true } else { false } }
+        let isActive = playback.currentTrackID == track.id
+
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("\(track.number). \(track.title)")
+                    .fontWeight(isActive ? .semibold : .regular)
+                if let rating = track.rating { Text("\(rating)★").font(.caption).foregroundStyle(.secondary) }
+                Spacer()
+                Button(playbackLabel(isActive: isActive)) { playOrPause(track) }
+                    .disabled(!isActive && (ready == nil || playback.openingTitle != nil))
+            }
+            if isActive {
+                Label(playback.isPlaying ? "Playing" : "Paused",
+                      systemImage: playback.isPlaying ? "waveform" : "pause.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+            }
+            if !isActive || ready == nil {
+                Text(assetStatus(ready ?? resolutions.first))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .listRowBackground(isActive ? Color.accentColor.opacity(0.10) : nil)
+    }
+
     private func assetStatus(_ resolution: ReadOnlyAssetResolution?) -> String {
         guard let resolution else { return "No digital file catalogued" }
         return switch resolution {
@@ -717,8 +730,9 @@ public struct PadAlbumDetailView: View {
         }
     }
 
-    private func playbackLabel(for track: ReadOnlyTrack) -> String {
-        playback.currentTrackID == track.id && playback.isPlaying ? "Pause" : "Play"
+    private func playbackLabel(isActive: Bool) -> LocalizedStringKey {
+        guard isActive else { return "Play" }
+        return playback.isPlaying ? "Pause" : "Resume"
     }
 
     private func playOrPause(_ track: ReadOnlyTrack) {

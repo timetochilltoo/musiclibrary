@@ -4,7 +4,27 @@ Last updated: 27 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — Play Disc in album detail
+## Current resume — active track in album detail
+
+The active iPad track row has a tinted background, an emphasized title,
+and a Playing or Paused label. Its action reads Pause or Resume and
+controls the active player. The marker follows the shared track ID when
+playback advances. If the active track’s folder goes offline, the row
+also shows its availability status.
+
+The 9 focused tests, 321 Debug tests, 310 Release tests, Swift build,
+iPad Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-active-row-{focused,debug,release,build,ios}.log`.
+The disposable iPad Simulator showed Playing with Pause on one track
+and Paused with Resume on another, using synthetic audio. Physical touch
+input and SMB audio remain unverified.
+
+Next review **a jump to the active track in album detail** for long
+track lists. Use the existing stable track ID. The latest packaged Mac
+app is Music Library 0.72 build 73 with SQLite schema 17. See the
+[migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — Play Disc in album detail
 
 Each disc in iPad album detail has a Play Disc action. It selects the
 first track with mapped audio, starts from zero, and clears its saved
