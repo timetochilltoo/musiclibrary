@@ -1,10 +1,32 @@
 # Music Library — Project Handoff
 
-Last updated: 26 December 2026
+Last updated: 27 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — previous and next track controls
+## Current resume — automatic disc playback
+
+The iPad companion advances after a successful track finish. It follows
+the current snapshot’s disc order, skips tracks without mapped audio, and
+stops at the disc boundary. Each automatic track starts from the beginning.
+Successful completion clears the finished track’s saved resume position.
+An outstanding manual open takes priority, and a stop or newer open
+invalidates the pending continuation.
+
+The 8 focused tests, 320 Debug tests, 309 Release tests, Swift build,
+iPad Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-disc-auto-{focused,debug,release,build,ios}.log`.
+The disposable iPad Simulator played synthetic silent audio, skipped a
+physical-only track, started the final mapped track from zero, and stopped
+at disc one. The fixture cleared both finished-track resume positions and
+recorded one automatic start. Physical iPad and SMB playback remain unverified.
+
+Next review **a Play Disc action in album detail**. Start from the first
+mapped track on the selected disc and reuse the current open flow. The
+latest packaged Mac app is Music Library 0.72 build 73 with SQLite schema
+17. See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — previous and next track controls
 
 The iPad playback bar has Previous and Next controls for the playing
 disc. They follow the published track order and skip tracks without

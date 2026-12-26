@@ -37,8 +37,11 @@ func companionPlaybackEnd(exit: PlaybackExit) async throws {
     })
     let (events, stream) = AsyncStream<CompanionPlaybackEnd>.makeStream()
     let subscription = controller.playbackEnded.sink { stream.yield($0) }
+    var ending: CompanionPlaybackEnding?
+    let endingSubscription = controller.playbackEnding.sink { ending = $0 }
     defer {
         subscription.cancel()
+        endingSubscription.cancel()
         stream.finish()
         controller.stop()
     }
@@ -71,6 +74,8 @@ func companionPlaybackEnd(exit: PlaybackExit) async throws {
         ? .completed(trackID: item.id)
         : .interrupted(trackID: item.id, position: exit == .beforeProgress ? nil : 4.5)
     #expect(event == expected)
+    #expect(ending?.albumID == album.id)
+    #expect((ending?.continuationID != nil) == (exit == .completed))
     #expect(controller.currentTrackID == nil)
     #expect(controller.currentAlbum == nil)
     #expect(!controller.isPlaying)
@@ -85,6 +90,51 @@ func companionPlaybackEnd(exit: PlaybackExit) async throws {
         #expect(controller.isPlaying)
         #expect(controller.errorMessage == nil)
     }
+}
+
+enum ContinuationAction: CaseIterable, Sendable {
+    case advance
+    case stop
+    case manualOpen
+}
+
+@MainActor
+@Test("Only the current successful completion can start the next track", arguments: ContinuationAction.allCases)
+func companionContinuation(action: ContinuationAction) async throws {
+    let roots: [String: SMBRootAvailability] = ["music": .available(FileManager.default.temporaryDirectory)]
+    let album = CompanionPlaybackAlbum(id: "edition", title: "Playing Album")
+    let first = track(id: "first")
+    let next = track(id: "next")
+    let manual = track(id: "manual")
+    var activePlayer: AVAudioPlayer?
+    let controller = CompanionPlaybackController(prepare: { _, _, _ in
+        PreparedCompanionAudio(player: try AVAudioPlayer(data: resumableWave))
+    }, start: { player in
+        activePlayer = player
+        return true
+    })
+    var ending: CompanionPlaybackEnding?
+    let subscription = controller.playbackEnding.sink { ending = $0 }
+    defer {
+        subscription.cancel()
+        controller.stop()
+    }
+
+    try #require(await controller.play(first, album: album, roots: roots))
+    let player = try #require(activePlayer)
+    controller.finishPlayback(playerID: ObjectIdentifier(player), completed: true)
+    let continuationID = try #require(ending?.continuationID)
+
+    switch action {
+    case .advance: break
+    case .stop: controller.stop()
+    case .manualOpen: try #require(await controller.play(manual, album: album, roots: roots))
+    }
+
+    #expect(await controller.play(next, album: album, roots: roots, afterCompletion: continuationID) == (action == .advance))
+    let expectedTrackID = action == .advance ? next.id : action == .manualOpen ? manual.id : nil
+    #expect(controller.currentTrackID == expectedTrackID)
+    #expect(!(await controller.play(next, album: album, roots: roots, afterCompletion: continuationID)))
 }
 
 @MainActor

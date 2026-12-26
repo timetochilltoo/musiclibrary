@@ -123,10 +123,11 @@ public struct PadLibraryView: View {
         )) {
             Button("OK", role: .cancel) { playback.dismissError() }
         } message: { Text(playback.errorMessage ?? "") }
-        .onReceive(playback.playbackEnded) { end in
-            switch end {
+        .onReceive(playback.playbackEnding) { ending in
+            switch ending.outcome {
             case .completed(let trackID):
                 setResumePosition(nil, for: trackID)
+                advanceAfterCompletion(trackID: trackID, ending: ending)
             case .interrupted(let trackID, let position):
                 if let position { setResumePosition(position, for: trackID) }
                 if playbackRootCheck == nil { checkPlaybackRoots() }
@@ -152,15 +153,31 @@ public struct PadLibraryView: View {
         guard let sourceTrackID = playback.currentTrackID else { return }
         Task {
             guard playback.currentTrackID == sourceTrackID, playback.currentAlbum?.id == album.id else { return }
-            if await playback.play(
-                track, album: .init(id: album.id, title: album.displayTitle),
-                roots: playbackRoots, resumingAt: resumePositionsByTrackID[track.id],
-                onReplaced: { id, position in
-                    if let position { setResumePosition(position, for: id) }
-                }
-            ) {
-                recordPlayed(albumID: album.id)
+            await startTrack(track, album: album, resumingAt: resumePositionsByTrackID[track.id])
+        }
+    }
+
+    private func advanceAfterCompletion(trackID: String, ending: CompanionPlaybackEnding) {
+        guard let albumID = ending.albumID, let continuationID = ending.continuationID else { return }
+        Task {
+            guard let album = album(withID: albumID),
+                  let next = CompanionDiscNeighbors(album: album, trackID: trackID, roots: playbackRoots).next else { return }
+            await startTrack(next, album: album, resumingAt: nil, afterCompletion: continuationID)
+        }
+    }
+
+    private func startTrack(
+        _ track: ReadOnlyTrack, album: ReadOnlyAlbum, resumingAt position: TimeInterval?,
+        afterCompletion continuationID: UUID? = nil
+    ) async {
+        if await playback.play(
+            track, album: .init(id: album.id, title: album.displayTitle),
+            roots: playbackRoots, resumingAt: position, afterCompletion: continuationID,
+            onReplaced: { id, position in
+                if let position { setResumePosition(position, for: id) }
             }
+        ) {
+            recordPlayed(albumID: album.id)
         }
     }
 

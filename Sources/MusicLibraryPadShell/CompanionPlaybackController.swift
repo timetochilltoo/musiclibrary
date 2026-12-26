@@ -13,6 +13,12 @@ struct CompanionPlaybackAlbum: Equatable {
     let title: String
 }
 
+struct CompanionPlaybackEnding: Sendable {
+    let outcome: CompanionPlaybackEnd
+    let albumID: String?
+    let continuationID: UUID?
+}
+
 struct CompanionPlaybackTime: Equatable {
     let sessionID: UUID
     let elapsed: TimeInterval
@@ -31,9 +37,10 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
 
     private let prepare: CompanionAudioPreparation
     private let start: (AVAudioPlayer) -> Bool
-    private let ended = PassthroughSubject<CompanionPlaybackEnd, Never>()
+    private let ended = PassthroughSubject<CompanionPlaybackEnding, Never>()
     private let time = CurrentValueSubject<CompanionPlaybackTime?, Never>(nil)
     private var activeAudio: PreparedCompanionAudio?
+    private var pendingContinuationID: UUID?
     private var lastUsablePosition: TimeInterval?
     private var positionSampler: Task<Void, Never>?
     private var player: AVAudioPlayer? { activeAudio?.player }
@@ -50,7 +57,10 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
 
     deinit { positionSampler?.cancel() }
 
-    public var playbackEnded: AnyPublisher<CompanionPlaybackEnd, Never> { ended.eraseToAnyPublisher() }
+    public var playbackEnded: AnyPublisher<CompanionPlaybackEnd, Never> {
+        ended.map(\.outcome).eraseToAnyPublisher()
+    }
+    var playbackEnding: AnyPublisher<CompanionPlaybackEnding, Never> { ended.eraseToAnyPublisher() }
     var playbackTime: AnyPublisher<CompanionPlaybackTime?, Never> { time.eraseToAnyPublisher() }
 
     public var currentPosition: TimeInterval? {
@@ -78,17 +88,20 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     @discardableResult
     func play(
         _ track: ReadOnlyTrack, album: CompanionPlaybackAlbum, roots: [String: SMBRootAvailability],
-        resumingAt position: TimeInterval? = nil, onReplaced: (String, TimeInterval?) -> Void = { _, _ in }
+        resumingAt position: TimeInterval? = nil, afterCompletion continuationID: UUID? = nil,
+        onReplaced: (String, TimeInterval?) -> Void = { _, _ in }
     ) async -> Bool {
-        await play(track, album: album, resumingAt: position, onReplaced: onReplaced) { roots }
+        await play(track, album: album, resumingAt: position, afterCompletion: continuationID, onReplaced: onReplaced) { roots }
     }
 
     private func play(
         _ track: ReadOnlyTrack, album: CompanionPlaybackAlbum? = nil, resumingAt position: TimeInterval?,
-        onReplaced: (String, TimeInterval?) -> Void,
+        afterCompletion continuationID: UUID? = nil, onReplaced: (String, TimeInterval?) -> Void,
         resolveRoots: () async -> [String: SMBRootAvailability]
     ) async -> Bool {
         guard openingTitle == nil, !Task.isCancelled else { return false }
+        if let continuationID, continuationID != pendingContinuationID { return false }
+        pendingContinuationID = nil
         openingTitle = track.title
         errorMessage = nil
         defer {
@@ -175,6 +188,7 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     }
 
     private func stopActiveAudio() {
+        pendingContinuationID = nil
         positionSampler?.cancel()
         positionSampler = nil
         lastUsablePosition = nil
@@ -230,14 +244,16 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     }
 
     func finishPlayback(playerID: ObjectIdentifier, completed: Bool) {
-        guard let player, ObjectIdentifier(player) == playerID, let trackID = currentTrackID else { return }
+        guard let activeAudio, ObjectIdentifier(activeAudio.player) == playerID, let trackID = currentTrackID else { return }
+        let albumID = currentAlbum?.id
         let position = completed ? nil : currentPosition
         stopActiveAudio()
         if completed {
-            ended.send(.completed(trackID: trackID))
+            if albumID != nil, openingTitle == nil { pendingContinuationID = activeAudio.id }
+            ended.send(.init(outcome: .completed(trackID: trackID), albumID: albumID, continuationID: pendingContinuationID))
         } else {
             errorMessage = "Playback stopped before the track ended. Check the playback folder and try again."
-            ended.send(.interrupted(trackID: trackID, position: position))
+            ended.send(.init(outcome: .interrupted(trackID: trackID, position: position), albumID: albumID, continuationID: nil))
         }
     }
 }

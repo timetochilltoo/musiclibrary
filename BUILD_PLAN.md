@@ -1243,6 +1243,7 @@ After the Mac milestones stabilize, apply the same album identity and browsing h
 - Show elapsed time and duration in the playback bar, including when a track is paused or resumed from a saved position.
 - Let listeners scrub the active track. Preview the target time while dragging, apply the seek on release, and keep the current pause or play state.
 - Offer Previous and Next in the playback bar. Follow the published track order within the playing disc and skip tracks without mapped audio.
+- After a track finishes successfully, play the next mapped track on the same disc from its beginning. Stop at the disc boundary.
 - iPad visual/device verification is a separate milestone. Do not mark it complete based on a Mac build.
 
 ### 12.15 Implementation architecture and change boundaries
