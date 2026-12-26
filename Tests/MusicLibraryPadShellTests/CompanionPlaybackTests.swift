@@ -329,17 +329,25 @@ func companionDiscNeighbors() {
     let physical = ReadOnlyTrack(id: "physical", number: 4, title: "Physical")
     let album = ReadOnlyAlbum(id: "edition", title: "Edition", hasCD: true, hasDigital: true, discs: [
         .init(id: "disc-1", number: 1, tracks: [first, unmapped, second, physical, last]),
-        .init(id: "disc-2", number: 2, tracks: [track(id: "other-disc")])
+        .init(id: "disc-4", number: 4, tracks: [track(id: "other-disc")])
     ])
 
     let middle = CompanionDiscNeighbors(album: album, trackID: second.id, roots: roots)
     #expect(middle.previous == first)
     #expect(middle.next == last)
+    #expect(middle.discNumber == 1)
     #expect(CompanionDiscNeighbors(album: album, trackID: first.id, roots: roots).previous == nil)
     #expect(CompanionDiscNeighbors(album: album, trackID: last.id, roots: roots).next == nil)
-    #expect(CompanionDiscNeighbors(album: album, trackID: "other-disc", roots: roots).previous == nil)
-    #expect(CompanionDiscNeighbors(album: album, trackID: "removed", roots: roots).next == nil)
+    let otherDisc = CompanionDiscNeighbors(album: album, trackID: "other-disc", roots: roots)
+    #expect(otherDisc.previous == nil)
+    #expect(otherDisc.discNumber == 4)
+    let removedTrack = CompanionDiscNeighbors(album: album, trackID: "removed", roots: roots)
+    #expect(removedTrack.next == nil)
+    #expect(removedTrack.discNumber == nil)
     #expect(CompanionDiscNeighbors(album: album, trackID: second.id, roots: [:]).next == nil)
+    let singleDisc = ReadOnlyAlbum(id: "single", title: "Single Disc", hasCD: true, hasDigital: true,
+                                   discs: [.init(id: "disc-1", number: 1, tracks: [first])])
+    #expect(CompanionDiscNeighbors(album: singleDisc, trackID: first.id, roots: roots).discNumber == nil)
 }
 
 @Test("The background loader refuses a symlink to audio outside the selected root")

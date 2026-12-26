@@ -21,12 +21,14 @@ extension ReadOnlyDisc {
 }
 
 struct CompanionDiscNeighbors {
+    var discNumber: Int?
     var previous: ReadOnlyTrack?
     var next: ReadOnlyTrack?
 
     init(album: ReadOnlyAlbum?, trackID: String, roots: [String: SMBRootAvailability]) {
-        guard let disc = album?.discs.first(where: { $0.tracks.contains { $0.id == trackID } }),
+        guard let album, let disc = album.discs.first(where: { $0.tracks.contains { $0.id == trackID } }),
               let index = disc.tracks.firstIndex(where: { $0.id == trackID }) else { return }
+        if album.discs.count > 1 { discNumber = disc.number }
         previous = disc.tracks[..<index].reversed().first { $0.hasMappedAudio(using: roots) }
         next = disc.tracks.dropFirst(index + 1).first { $0.hasMappedAudio(using: roots) }
     }
@@ -54,7 +56,7 @@ struct PadPlaybackBar: View {
                 let album = playback.currentAlbum.flatMap { catalogueAlbum($0.id) }
                 let neighbors = CompanionDiscNeighbors(album: album, trackID: trackID, roots: playbackRoots)
                 HStack(spacing: 12) {
-                    trackContext(album: album)
+                    trackContext(album: album, discNumber: neighbors.discNumber)
                     HStack(spacing: 0) {
                         trackStepButton("Previous Track", symbol: "backward.end.fill", track: neighbors.previous, album: album)
                         transportButton(playback.isPlaying ? "Pause" : "Resume",
@@ -114,13 +116,13 @@ struct PadPlaybackBar: View {
         .buttonStyle(.plain)
     }
 
-    @ViewBuilder private func trackContext(album: ReadOnlyAlbum?) -> some View {
+    @ViewBuilder private func trackContext(album: ReadOnlyAlbum?, discNumber: Int?) -> some View {
         if let album, album.id != visibleAlbumID {
             Button {
                 onOpenAlbum(album.id)
             } label: {
                 HStack(spacing: 8) {
-                    trackLabel(albumTitle: album.displayTitle, cover: album.coverThumbnail)
+                    trackLabel(albumTitle: album.displayTitle, discNumber: discNumber, cover: album.coverThumbnail)
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -131,11 +133,12 @@ struct PadPlaybackBar: View {
             .buttonStyle(.plain)
             .accessibilityHint("Opens the playing album")
         } else {
-            trackLabel(albumTitle: album?.displayTitle ?? playback.currentAlbum?.title, cover: album?.coverThumbnail)
+            trackLabel(albumTitle: album?.displayTitle ?? playback.currentAlbum?.title,
+                       discNumber: discNumber, cover: album?.coverThumbnail)
         }
     }
 
-    private func trackLabel(albumTitle: String?, cover: SnapshotCoverReference?) -> some View {
+    private func trackLabel(albumTitle: String?, discNumber: Int?, cover: SnapshotCoverReference?) -> some View {
         HStack(spacing: 12) {
             PadAlbumCover(reference: cover, size: 36)
             VStack(alignment: .leading, spacing: 2) {
@@ -143,7 +146,7 @@ struct PadPlaybackBar: View {
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(2)
                 if let albumTitle {
-                    Text(albumTitle)
+                    albumSubtitle(albumTitle, discNumber: discNumber)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -152,6 +155,11 @@ struct PadPlaybackBar: View {
             .accessibilityElement(children: .combine)
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+    }
+
+    private func albumSubtitle(_ title: String, discNumber: Int?) -> Text {
+        if let discNumber { return Text("Disc \(discNumber) · \(title)") }
+        return Text(title)
     }
 }
 

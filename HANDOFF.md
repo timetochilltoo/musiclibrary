@@ -4,7 +4,28 @@ Last updated: 27 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — open the playing album at its active track
+## Current resume — disc context in the playback bar
+
+The iPad playback bar shows `Disc N · Album` for multidisc editions.
+The number comes from the published disc containing the active track,
+and the prefix stays visible when a long album title is shortened.
+Single-disc editions and tracks without a current disc match show the
+album subtitle alone. The existing disc lookup also serves Previous and
+Next.
+
+The 9 focused tests, 321 Debug tests, 310 Release tests, Swift build,
+iPad Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-disc-context-{focused,debug,release,build,ios}.log`.
+The disposable simulator showed `Disc 2 · Violet Sessions` for a
+paused track on disc two and `Acoustic Sessions` for a single-disc
+edition, using synthetic audio. Physical iPad and SMB playback remain unverified.
+
+Next review **a Stop action in the iPad playback bar**. Save the current
+position locally before stopping and keep the transport compact. The
+latest packaged Mac app is Music Library 0.72 build 73 with SQLite schema
+17. See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — open the playing album at its active track
 
 The iPad playback bar opens the playing edition with the active track
 centered, including on a later disc. The shortcut captures the track ID
