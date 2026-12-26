@@ -4,7 +4,27 @@ Last updated: 27 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — jump to the active track
+## Current resume — open the playing album at its active track
+
+The iPad playback bar opens the playing edition with the active track
+centered, including on a later disc. The shortcut captures the track ID
+at the time of navigation. If it is absent from the edition, the detail
+opens at the top. Entries from the Albums grid and list open at the top.
+
+The 9 focused tests, 321 Debug tests, 310 Release tests, Swift build,
+iPad Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-open-active-track-{focused,debug,release,build,ios}.log`.
+The disposable iPad Simulator opened the ordinary route at the top. Its
+programmatically invoked playback-bar shortcut bypassed a search with
+no matches and centered track 46 on disc two, still paused at 0:09.
+Physical touch input and SMB playback remain unverified.
+
+Next review **showing disc context in the playback bar for multidisc
+editions**. Use the published disc identity and keep the metadata compact.
+The latest packaged Mac app is Music Library 0.72 build 73 with SQLite
+schema 17. See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — jump to the active track
 
 The iPad album-detail toolbar shows a target icon when the album
 contains the playing or paused track. Jump to Active Track centers the

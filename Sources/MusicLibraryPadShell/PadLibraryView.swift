@@ -1,6 +1,11 @@
 import SwiftUI
 import MusicReadOnlyClient
 
+private struct PadAlbumDestination: Hashable {
+    let albumID: String
+    var initialTrackID: String?
+}
+
 public struct PadLibraryView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -11,7 +16,7 @@ public struct PadLibraryView: View {
     @State private var updateAvailable = false
     @State private var catalogue: ReadOnlyCatalogue?
     @StateObject private var playback = CompanionPlaybackController()
-    @State private var albumPath: [String] = []
+    @State private var albumPath: [PadAlbumDestination] = []
     @State private var searchText = ""
     @State private var mappings: [SMBRootMapping] = []
     @State private var playbackRoots: [String: SMBRootAvailability] = [:]
@@ -69,9 +74,9 @@ public struct PadLibraryView: View {
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { playbackBar() }
             .navigationTitle("Albums")
-            .navigationDestination(for: String.self) { albumID in
-                if let album = album(withID: albumID) {
-                    albumDetail(album)
+            .navigationDestination(for: PadAlbumDestination.self) { destination in
+                if let album = album(withID: destination.albumID) {
+                    albumDetail(album, initialTrackID: destination.initialTrackID)
                 } else {
                     ContentUnavailableView("Album Unavailable", systemImage: "music.note.list")
                         .safeAreaInset(edge: .bottom, spacing: 0) { playbackBar() }
@@ -142,7 +147,9 @@ public struct PadLibraryView: View {
             catalogueAlbum: album(withID:),
             playbackRoots: playbackRoots,
             onOpenAlbum: { albumID in
-                if album(withID: albumID) != nil { albumPath = [albumID] }
+                guard album(withID: albumID) != nil else { return }
+                let trackID = playback.currentAlbum?.id == albumID ? playback.currentTrackID : nil
+                albumPath = [.init(albumID: albumID, initialTrackID: trackID)]
             },
             onPlayTrack: playFromBar,
             onSavePosition: { setResumePosition($1, for: $0) }
@@ -473,7 +480,7 @@ public struct PadLibraryView: View {
     }
 
     private func albumLink(_ album: ReadOnlyAlbum, grid: Bool = false) -> some View {
-        NavigationLink(value: album.id) {
+        NavigationLink(value: PadAlbumDestination(albumID: album.id)) {
             let favourite = favouriteAlbumIDs.contains(album.id)
             let playCount = playCountsByAlbumID[album.id] ?? 0
             if grid {
@@ -484,7 +491,7 @@ public struct PadLibraryView: View {
         }
     }
 
-    private func albumDetail(_ album: ReadOnlyAlbum) -> some View {
+    private func albumDetail(_ album: ReadOnlyAlbum, initialTrackID: String?) -> some View {
         PadAlbumDetailView(
             album: album,
             mappings: mappings,
@@ -494,7 +501,8 @@ public struct PadLibraryView: View {
             onPlayed: { recordPlayed(albumID: album.id) },
             resumePosition: { resumePositionsByTrackID[$0] },
             onSetResumePosition: { setResumePosition($1, for: $0) },
-            checkedRoots: playbackRoots
+            checkedRoots: playbackRoots,
+            initialTrackID: initialTrackID
         )
         .safeAreaInset(edge: .bottom, spacing: 0) { playbackBar(visibleAlbumID: album.id) }
     }
@@ -608,11 +616,13 @@ public struct PadAlbumDetailView: View {
     public let resumePosition: (String) -> TimeInterval?
     public let onSetResumePosition: (String, TimeInterval?) -> Void
     private let checkedRoots: [String: SMBRootAvailability]?
+    private let initialTrackID: String?
     @Environment(\.padShowsPlaybackBar) private var showsPlaybackBar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var independentlyCheckedRoots: [String: SMBRootAvailability] = [:]
+    @State private var didScrollToInitialTrack = false
 
-    public init(album: ReadOnlyAlbum, mappings: [SMBRootMapping] = [], playback: CompanionPlaybackController, isFavourite: Bool = false, onSetFavourite: @escaping (Bool) -> Void = { _ in }, onPlayed: @escaping () -> Void = {}, resumePosition: @escaping (String) -> TimeInterval? = { _ in nil }, onSetResumePosition: @escaping (String, TimeInterval?) -> Void = { _, _ in }, checkedRoots: [String: SMBRootAvailability]? = nil) {
+    public init(album: ReadOnlyAlbum, mappings: [SMBRootMapping] = [], playback: CompanionPlaybackController, isFavourite: Bool = false, onSetFavourite: @escaping (Bool) -> Void = { _ in }, onPlayed: @escaping () -> Void = {}, resumePosition: @escaping (String) -> TimeInterval? = { _ in nil }, onSetResumePosition: @escaping (String, TimeInterval?) -> Void = { _, _ in }, checkedRoots: [String: SMBRootAvailability]? = nil, initialTrackID: String? = nil) {
         self.album = album
         self.mappings = mappings
         self.playback = playback
@@ -622,6 +632,7 @@ public struct PadAlbumDetailView: View {
         self.resumePosition = resumePosition
         self.onSetResumePosition = onSetResumePosition
         self.checkedRoots = checkedRoots
+        self.initialTrackID = initialTrackID
     }
 
     private var playbackRoots: [String: SMBRootAvailability] { checkedRoots ?? independentlyCheckedRoots }
@@ -629,9 +640,15 @@ public struct PadAlbumDetailView: View {
     public var body: some View {
         ScrollViewReader { proxy in
             trackList
+                .task {
+                    guard !didScrollToInitialTrack, let initialTrackID, containsTrack(initialTrackID) else { return }
+                    await Task.yield()
+                    guard !Task.isCancelled else { return }
+                    didScrollToInitialTrack = true
+                    proxy.scrollTo(initialTrackID, anchor: .center)
+                }
                 .toolbar {
-                    if let trackID = playback.currentTrackID,
-                       album.discs.contains(where: { $0.tracks.contains { $0.id == trackID } }) {
+                    if let trackID = playback.currentTrackID, containsTrack(trackID) {
                         Button("Jump to Active Track", systemImage: "scope") {
                             withAnimation(reduceMotion ? nil : .easeInOut) {
                                 proxy.scrollTo(trackID, anchor: .center)
@@ -653,6 +670,10 @@ public struct PadAlbumDetailView: View {
             }.value
             if !Task.isCancelled { independentlyCheckedRoots = roots }
         }
+    }
+
+    private func containsTrack(_ trackID: String) -> Bool {
+        album.discs.contains { $0.tracks.contains { $0.id == trackID } }
     }
 
     private var trackList: some View {

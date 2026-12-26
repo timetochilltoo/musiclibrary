@@ -1247,6 +1247,7 @@ After the Mac milestones stabilize, apply the same album identity and browsing h
 - Offer Play Disc in album detail. Begin at the selected disc’s first mapped track, with the button disabled when the disc has no mapped audio.
 - Mark the active track in album detail with a highlighted row and a Playing or Paused label.
 - Provide a Jump to Active Track action in album detail so listeners can find the current row in long track lists.
+- Open the playing album at its active track when the listener uses the playback bar shortcut. Album grid and list entries open at the top.
 - iPad visual/device verification is a separate milestone. Do not mark it complete based on a Mac build.
 
 ### 12.15 Implementation architecture and change boundaries
