@@ -199,6 +199,39 @@ func companionPauseSavesPosition() async throws {
 }
 
 @MainActor
+@Test("Stop saves the active position before clearing the player", arguments: [false, true])
+func companionStopSavesPosition(paused: Bool) async throws {
+    let item = track(id: "playing")
+    let roots: [String: SMBRootAvailability] = ["music": .available(FileManager.default.temporaryDirectory)]
+    let controller = CompanionPlaybackController(prepare: { _, _, position in
+        let player = try AVAudioPlayer(data: resumableWave)
+        player.currentTime = position ?? 0
+        return PreparedCompanionAudio(player: player)
+    }, start: { _ in true })
+    defer { controller.stop() }
+
+    var savedPositions: [String: TimeInterval] = [:]
+    var hasCompletion = false
+    let subscription = controller.playbackEnded.sink { _ in hasCompletion = true }
+    defer { subscription.cancel() }
+    try #require(await controller.play(item, roots: roots, resumingAt: 2.5))
+    if paused { controller.togglePause() }
+    controller.stop { id, position in
+        #expect(controller.currentTrackID == id)
+        savedPositions[id] = position
+    }
+    #expect(savedPositions == [item.id: 2.5])
+    #expect(controller.currentTrackID == nil)
+    #expect(!controller.isPlaying)
+    #expect(!hasCompletion)
+
+    try #require(await controller.play(item, roots: roots))
+    controller.stop { id, position in savedPositions[id] = position }
+    #expect(savedPositions.isEmpty)
+    controller.stop { _, _ in Issue.record("An idle player has no position to save") }
+}
+
+@MainActor
 @Test("Seeking saves the new position, preserves pause and ignores a retired session")
 func companionSeek() async throws {
     let item = track(id: "playing")

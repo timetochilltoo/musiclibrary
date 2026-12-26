@@ -64,6 +64,9 @@ struct PadPlaybackBar: View {
                             playback.togglePause { onSavePosition($0, $1) }
                         }
                         trackStepButton("Next Track", symbol: "forward.end.fill", track: neighbors.next, album: album)
+                        transportButton("Stop Playback", symbol: "stop.fill") {
+                            playback.stop(onSavePosition: onSavePosition)
+                        }
                     }
                 }
                 PadPlaybackScrubber(playback: playback, onSavePosition: onSavePosition)

@@ -187,6 +187,11 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
         stopActiveAudio()
     }
 
+    func stop(onSavePosition: (String, TimeInterval?) -> Void) {
+        if let currentTrackID { onSavePosition(currentTrackID, currentPosition) }
+        stop()
+    }
+
     private func stopActiveAudio() {
         pendingContinuationID = nil
         positionSampler?.cancel()

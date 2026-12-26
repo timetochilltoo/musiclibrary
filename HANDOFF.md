@@ -4,7 +4,29 @@ Last updated: 27 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — disc context in the playback bar
+## Current resume — Stop in the playback bar
+
+The iPad playback bar has a square Stop button alongside the other
+transport controls. It saves the current track position for both playing
+and paused tracks. At the beginning it clears the prior saved position.
+Stop releases the playing session, cancels any pending replacement open,
+and dismisses the bar when playback and opening have ended.
+
+The 10 focused tests, 322 Debug tests, 311 Release tests, Swift build,
+iPad Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-pad-stop-{focused,debug,release,build,ios}.log`.
+
+The disposable iPad Simulator invoked Stop programmatically while a
+synthetic track was paused at 0:09. The bar disappeared and the stored
+position updated from 0:05 to 0:09. Physical touch input and SMB playback
+remain unverified.
+
+Next review **the iPad playback bar at compact widths and larger text
+sizes**. Keep the active title and transport controls readable and easy
+to reach. The latest packaged Mac app is Music Library 0.72 build 73 with
+SQLite schema 17. See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — disc context in the playback bar
 
 The iPad playback bar shows `Disc N · Album` for multidisc editions.
 The number comes from the published disc containing the active track,
