@@ -5,11 +5,31 @@ extension EnvironmentValues {
     @Entry var padShowsPlaybackBar = false
 }
 
+struct CompanionDiscNeighbors {
+    var previous: ReadOnlyTrack?
+    var next: ReadOnlyTrack?
+
+    init(album: ReadOnlyAlbum?, trackID: String, roots: [String: SMBRootAvailability]) {
+        guard let disc = album?.discs.first(where: { $0.tracks.contains { $0.id == trackID } }),
+              let index = disc.tracks.firstIndex(where: { $0.id == trackID }) else { return }
+        func isPlayable(_ track: ReadOnlyTrack) -> Bool {
+            track.assets.contains {
+                if case .mapped = $0.resolve(using: roots) { return true }
+                return false
+            }
+        }
+        previous = disc.tracks[..<index].reversed().first(where: isPlayable)
+        next = disc.tracks.dropFirst(index + 1).first(where: isPlayable)
+    }
+}
+
 struct PadPlaybackBar: View {
     @ObservedObject var playback: CompanionPlaybackController
     let visibleAlbumID: String?
     let catalogueAlbum: (String) -> ReadOnlyAlbum?
+    let playbackRoots: [String: SMBRootAvailability]
     let onOpenAlbum: (String) -> Void
+    let onPlayTrack: (ReadOnlyTrack, ReadOnlyAlbum) -> Void
     let onSavePosition: (String, TimeInterval?) -> Void
 
     var body: some View {
@@ -21,20 +41,19 @@ struct PadPlaybackBar: View {
 
     private var barContent: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if playback.currentTrackID != nil {
+            if let trackID = playback.currentTrackID {
+                let album = playback.currentAlbum.flatMap { catalogueAlbum($0.id) }
+                let neighbors = CompanionDiscNeighbors(album: album, trackID: trackID, roots: playbackRoots)
                 HStack(spacing: 12) {
-                    trackContext
-                    Button {
-                        playback.togglePause { onSavePosition($0, $1) }
-                    } label: {
-                        Label(playback.isPlaying ? "Pause" : "Resume",
-                              systemImage: playback.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.title3.weight(.semibold))
-                            .labelStyle(.iconOnly)
-                            .frame(width: 44, height: 44)
-                            .contentShape(.rect)
+                    trackContext(album: album)
+                    HStack(spacing: 0) {
+                        trackStepButton("Previous Track", symbol: "backward.end.fill", track: neighbors.previous, album: album)
+                        transportButton(playback.isPlaying ? "Pause" : "Resume",
+                                        symbol: playback.isPlaying ? "pause.fill" : "play.fill") {
+                            playback.togglePause { onSavePosition($0, $1) }
+                        }
+                        trackStepButton("Next Track", symbol: "forward.end.fill", track: neighbors.next, album: album)
                     }
-                    .buttonStyle(.plain)
                 }
                 PadPlaybackScrubber(playback: playback, onSavePosition: onSavePosition)
             }
@@ -68,9 +87,25 @@ struct PadPlaybackBar: View {
         .overlay(alignment: .top) { Divider() }
     }
 
-    @ViewBuilder private var trackContext: some View {
-        let playingAlbum = playback.currentAlbum
-        let album = playingAlbum.flatMap { catalogueAlbum($0.id) }
+    private func trackStepButton(_ title: LocalizedStringKey, symbol: String, track: ReadOnlyTrack?, album: ReadOnlyAlbum?) -> some View {
+        transportButton(title, symbol: symbol) {
+            if let track, let album { onPlayTrack(track, album) }
+        }
+        .disabled(track == nil || playback.openingTitle != nil)
+    }
+
+    private func transportButton(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(.title3.weight(.semibold))
+                .labelStyle(.iconOnly)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder private func trackContext(album: ReadOnlyAlbum?) -> some View {
         if let album, album.id != visibleAlbumID {
             Button {
                 onOpenAlbum(album.id)
@@ -87,7 +122,7 @@ struct PadPlaybackBar: View {
             .buttonStyle(.plain)
             .accessibilityHint("Opens the playing album")
         } else {
-            trackLabel(albumTitle: album?.displayTitle ?? playingAlbum?.title, cover: album?.coverThumbnail)
+            trackLabel(albumTitle: album?.displayTitle ?? playback.currentAlbum?.title, cover: album?.coverThumbnail)
         }
     }
 

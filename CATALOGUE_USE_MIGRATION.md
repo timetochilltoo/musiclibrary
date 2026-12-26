@@ -401,3 +401,4 @@ It also shows the playing edition’s verified local cover when available.
 Elapsed time and duration come from the active audio player. The elapsed
 label holds its value while paused. A seek updates the device-local resume
 position and preserves playback or pause state.
+Previous and Next move between tracks with mapped audio on the playing disc.

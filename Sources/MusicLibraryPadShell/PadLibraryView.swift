@@ -139,11 +139,29 @@ public struct PadLibraryView: View {
             playback: playback,
             visibleAlbumID: visibleAlbumID,
             catalogueAlbum: album(withID:),
+            playbackRoots: playbackRoots,
             onOpenAlbum: { albumID in
                 if album(withID: albumID) != nil { albumPath = [albumID] }
             },
+            onPlayTrack: playFromBar,
             onSavePosition: { setResumePosition($1, for: $0) }
         )
+    }
+
+    private func playFromBar(_ track: ReadOnlyTrack, album: ReadOnlyAlbum) {
+        guard let sourceTrackID = playback.currentTrackID else { return }
+        Task {
+            guard playback.currentTrackID == sourceTrackID, playback.currentAlbum?.id == album.id else { return }
+            if await playback.play(
+                track, album: .init(id: album.id, title: album.displayTitle),
+                roots: playbackRoots, resumingAt: resumePositionsByTrackID[track.id],
+                onReplaced: { id, position in
+                    if let position { setResumePosition(position, for: id) }
+                }
+            ) {
+                recordPlayed(albumID: album.id)
+            }
+        }
     }
 
     private func album(withID id: String) -> ReadOnlyAlbum? {

@@ -250,6 +250,32 @@ func pendingCompanionAudioOpen(outcome: OpenOutcome) async throws {
     #expect(controller.currentAlbum == nil)
 }
 
+@Test("Previous and Next skip unavailable tracks and stop at disc boundaries")
+func companionDiscNeighbors() {
+    let root = FileManager.default.temporaryDirectory
+    let roots: [String: SMBRootAvailability] = ["music": .available(root)]
+    let first = track(id: "first")
+    let second = track(id: "second")
+    let last = track(id: "last")
+    let unmapped = ReadOnlyTrack(id: "unmapped", number: 2, title: "Unmapped", assets: [
+        .init(storageRootID: "offline", relativePath: "track.wav", availability: "available")
+    ])
+    let physical = ReadOnlyTrack(id: "physical", number: 4, title: "Physical")
+    let album = ReadOnlyAlbum(id: "edition", title: "Edition", hasCD: true, hasDigital: true, discs: [
+        .init(id: "disc-1", number: 1, tracks: [first, unmapped, second, physical, last]),
+        .init(id: "disc-2", number: 2, tracks: [track(id: "other-disc")])
+    ])
+
+    let middle = CompanionDiscNeighbors(album: album, trackID: second.id, roots: roots)
+    #expect(middle.previous == first)
+    #expect(middle.next == last)
+    #expect(CompanionDiscNeighbors(album: album, trackID: first.id, roots: roots).previous == nil)
+    #expect(CompanionDiscNeighbors(album: album, trackID: last.id, roots: roots).next == nil)
+    #expect(CompanionDiscNeighbors(album: album, trackID: "other-disc", roots: roots).previous == nil)
+    #expect(CompanionDiscNeighbors(album: album, trackID: "removed", roots: roots).next == nil)
+    #expect(CompanionDiscNeighbors(album: album, trackID: second.id, roots: [:]).next == nil)
+}
+
 @Test("The background loader refuses a symlink to audio outside the selected root")
 func companionAudioOpeningStaysInsideRoot() async throws {
     let base = FileManager.default.temporaryDirectory.appending(path: "CompanionAudioRoot-\(UUID())")

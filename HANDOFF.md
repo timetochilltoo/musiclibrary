@@ -1,10 +1,34 @@
 # Music Library — Project Handoff
 
-Last updated: 12 December 2026
+Last updated: 26 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — playback bar scrubber
+## Current resume — previous and next track controls
+
+The iPad playback bar has Previous and Next controls for the playing
+disc. They follow the published track order and skip tracks without
+mapped audio. Each control is disabled at its disc boundary or while
+another track opens. The replacement uses the same playback controller
+as the track list, restoring the incoming resume position and saving the
+outgoing one when the new track starts.
+
+The 7 focused tests, 319 Debug tests, 308 Release tests, Swift build,
+iPad Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-disc-step-{focused,debug,release,build,ios}.log`.
+
+A disposable iPad Simulator fixture invoked Next programmatically. It
+skipped a physical-only track, played the final mapped track on disc one,
+saved 12 seconds for the outgoing track, and recorded the replacement
+play. Screenshots show the disabled direction at each disc boundary.
+Physical touch input and SMB playback remain unverified.
+
+Next review **advancing to the next mapped track when playback finishes
+successfully**. Use the current disc order and the existing audio-open
+flow. The latest packaged Mac app is Music Library 0.72 build 73 with
+SQLite schema 17. See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — playback bar scrubber
 
 The iPad playback bar has a native timeline slider with elapsed time and
 duration. Dragging previews the selected time and release seeks on the
