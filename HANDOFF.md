@@ -4,7 +4,26 @@ Last updated: 27 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — adaptive playback bar layout
+## Current resume — resume labels in album detail
+
+Inactive tracks with a positive, finite device-local position show
+Resume in iPad album detail. Tracks without a saved position show Play.
+The existing audio loader checks the saved position against the selected
+file’s duration, and the active row reflects whether playback is paused.
+
+The 10 focused tests, 322 Debug tests, 311 Release tests, Swift build,
+iPad Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-pad-resume-{focused,debug,release,build,ios}.log`.
+The disposable simulator showed Resume beside a seeded track and Play
+beside a fresh track. Programmatic activation restored 0:09 in the
+playback bar. Physical touch input and SMB playback remain unverified.
+
+Next review **a Start Over action for an individual track with a saved
+position**. Use the same successful-start behavior as Play Disc. The
+latest packaged Mac app is Music Library 0.72 build 73 with SQLite schema
+17. See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — adaptive playback bar layout
 
 At compact width or accessibility text sizes, the iPad playback bar
 puts track information above the four transport buttons. Accessibility

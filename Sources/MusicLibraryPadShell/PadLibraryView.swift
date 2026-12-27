@@ -738,7 +738,7 @@ public struct PadAlbumDetailView: View {
                     .fontWeight(isActive ? .semibold : .regular)
                 if let rating = track.rating { Text("\(rating)★").font(.caption).foregroundStyle(.secondary) }
                 Spacer()
-                Button(playbackLabel(isActive: isActive)) { playOrPause(track) }
+                Button(playbackLabel(for: track.id, isActive: isActive)) { playOrPause(track) }
                     .disabled(!isActive && (ready == nil || playback.openingTitle != nil))
             }
             if isActive {
@@ -768,9 +768,10 @@ public struct PadAlbumDetailView: View {
         }
     }
 
-    private func playbackLabel(isActive: Bool) -> LocalizedStringKey {
-        guard isActive else { return "Play" }
-        return playback.isPlaying ? "Pause" : "Resume"
+    private func playbackLabel(for trackID: String, isActive: Bool) -> LocalizedStringKey {
+        if isActive { return playback.isPlaying ? "Pause" : "Resume" }
+        if let position = resumePosition(trackID), position.isFinite, position > 0 { return "Resume" }
+        return "Play"
     }
 
     private func playOrPause(_ track: ReadOnlyTrack) {
