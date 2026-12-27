@@ -4,7 +4,29 @@ Last updated: 27 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — resume labels in album detail
+## Current resume — Start Over for a track
+
+In iPad album detail, tracks with a saved position have a playback
+options menu next to the primary action. Start Over opens the selected
+track from 0:00 through the Play Disc restart flow. It clears the saved
+position after playback starts successfully. A failed or cancelled open
+keeps the saved position. The menu is disabled when audio is unavailable
+or another open is in progress.
+
+The 10 focused tests, 322 Debug tests, 311 Release tests, Swift build,
+iPad Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-pad-start-over-{focused,debug,release,build,ios}.log`.
+The disposable iPad Simulator invoked Start Over programmatically. The
+failed open kept the saved 0:09. A successful open began at 0:00 and
+cleared the saved position. Physical touch input and SMB playback remain
+unverified.
+
+Next review **showing the saved timestamp beside Resume** in album detail.
+Keep the time secondary to the track title and use the existing local
+position. The latest packaged Mac app is Music Library 0.72 build 73 with
+SQLite schema 17. See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — resume labels in album detail
 
 Inactive tracks with a positive, finite device-local position show
 Resume in iPad album detail. Tracks without a saved position show Play.

@@ -731,6 +731,8 @@ public struct PadAlbumDetailView: View {
         let resolutions = track.assets.map { $0.resolve(using: playbackRoots) }
         let ready = resolutions.first { if case .mapped = $0 { true } else { false } }
         let isActive = playback.currentTrackID == track.id
+        let hasSavedPosition = resumePosition(track.id).map { $0.isFinite && $0 > 0 } ?? false
+        let canOpen = ready != nil && playback.openingTitle == nil
 
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
@@ -738,8 +740,29 @@ public struct PadAlbumDetailView: View {
                     .fontWeight(isActive ? .semibold : .regular)
                 if let rating = track.rating { Text("\(rating)★").font(.caption).foregroundStyle(.secondary) }
                 Spacer()
-                Button(playbackLabel(for: track.id, isActive: isActive)) { playOrPause(track) }
-                    .disabled(!isActive && (ready == nil || playback.openingTitle != nil))
+                Button {
+                    playOrPause(track)
+                } label: {
+                    Text(playbackLabel(isActive: isActive, hasSavedPosition: hasSavedPosition))
+                        .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .disabled(!isActive && !canOpen)
+                if hasSavedPosition {
+                    Menu {
+                        Button("Start Over", systemImage: "backward.end") {
+                            startTrack(track, fromBeginning: true)
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .frame(width: 44, height: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Playback options for \(track.title)")
+                    .disabled(!canOpen)
+                }
             }
             if isActive {
                 Label(playback.isPlaying ? "Playing" : "Paused",
@@ -768,10 +791,9 @@ public struct PadAlbumDetailView: View {
         }
     }
 
-    private func playbackLabel(for trackID: String, isActive: Bool) -> LocalizedStringKey {
+    private func playbackLabel(isActive: Bool, hasSavedPosition: Bool) -> LocalizedStringKey {
         if isActive { return playback.isPlaying ? "Pause" : "Resume" }
-        if let position = resumePosition(trackID), position.isFinite, position > 0 { return "Resume" }
-        return "Play"
+        return hasSavedPosition ? "Resume" : "Play"
     }
 
     private func playOrPause(_ track: ReadOnlyTrack) {

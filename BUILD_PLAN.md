@@ -1252,6 +1252,7 @@ After the Mac milestones stabilize, apply the same album identity and browsing h
 - Offer Stop in the playback bar. Save the active position locally before releasing the player.
 - Give the playback title and transport controls separate rows at compact widths and accessibility text sizes. Keep the playback timeline full width.
 - Label an inactive track’s play action Resume when the device has a saved position for it.
+- Offer Start Over in the options for a track with a saved position. Clear the saved position after playback starts successfully from the beginning.
 - iPad visual/device verification is a separate milestone. Do not mark it complete based on a Mac build.
 
 ### 12.15 Implementation architecture and change boundaries
