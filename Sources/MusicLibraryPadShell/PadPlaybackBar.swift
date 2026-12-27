@@ -36,6 +36,9 @@ struct CompanionDiscNeighbors {
 
 struct PadPlaybackBar: View {
     @ObservedObject var playback: CompanionPlaybackController
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .title3) private var transportSymbolSize = 20.0
     let visibleAlbumID: String?
     let catalogueAlbum: (String) -> ReadOnlyAlbum?
     let playbackRoots: [String: SMBRootAvailability]
@@ -55,7 +58,11 @@ struct PadPlaybackBar: View {
             if let trackID = playback.currentTrackID {
                 let album = playback.currentAlbum.flatMap { catalogueAlbum($0.id) }
                 let neighbors = CompanionDiscNeighbors(album: album, trackID: trackID, roots: playbackRoots)
-                HStack(spacing: 12) {
+                let stacked = horizontalSizeClass == .compact || dynamicTypeSize.isAccessibilitySize
+                let layout = stacked
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                    : AnyLayout(HStackLayout(spacing: 12))
+                layout {
                     trackContext(album: album, discNumber: neighbors.discNumber)
                     HStack(spacing: 0) {
                         trackStepButton("Previous Track", symbol: "backward.end.fill", track: neighbors.previous, album: album)
@@ -68,6 +75,7 @@ struct PadPlaybackBar: View {
                             playback.stop(onSavePosition: onSavePosition)
                         }
                     }
+                    .frame(maxWidth: stacked ? .infinity : nil)
                 }
                 PadPlaybackScrubber(playback: playback, onSavePosition: onSavePosition)
             }
@@ -78,7 +86,7 @@ struct PadPlaybackBar: View {
                     Text(playback.isCancellingOpening ? "Finishing cancelled audio request…" : "Opening \(title)…")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 2)
                     Spacer(minLength: 8)
                     if !playback.isCancellingOpening {
                         Button {
@@ -111,7 +119,7 @@ struct PadPlaybackBar: View {
     private func transportButton(_ title: LocalizedStringKey, symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: symbol)
-                .font(.title3.weight(.semibold))
+                .font(.system(size: min(transportSymbolSize, 30), weight: .semibold))
                 .labelStyle(.iconOnly)
                 .frame(width: 44, height: 44)
                 .contentShape(.rect)
@@ -127,7 +135,7 @@ struct PadPlaybackBar: View {
                 HStack(spacing: 8) {
                     trackLabel(albumTitle: album.displayTitle, discNumber: discNumber, cover: album.coverThumbnail)
                     Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
                 }
@@ -143,16 +151,18 @@ struct PadPlaybackBar: View {
 
     private func trackLabel(albumTitle: String?, discNumber: Int?, cover: SnapshotCoverReference?) -> some View {
         HStack(spacing: 12) {
-            PadAlbumCover(reference: cover, size: 36)
+            if !dynamicTypeSize.isAccessibilitySize {
+                PadAlbumCover(reference: cover, size: 36)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(playback.currentTitle)
                     .font(.subheadline.weight(.semibold))
-                    .lineLimit(2)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 2)
                 if let albumTitle {
                     albumSubtitle(albumTitle, discNumber: discNumber)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                 }
             }
             .accessibilityElement(children: .combine)

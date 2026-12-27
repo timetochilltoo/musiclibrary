@@ -4,7 +4,31 @@ Last updated: 27 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — Stop in the playback bar
+## Current resume — adaptive playback bar layout
+
+At compact width or accessibility text sizes, the iPad playback bar
+puts track information above the four transport buttons. Accessibility
+sizes give the track and album titles extra lines and the space normally
+occupied by the cover thumbnail. The controls retain 44-point targets
+and the timeline spans the available width.
+At regular width with standard text sizes, the metadata and transport
+share a row.
+
+The 10 focused tests, 322 Debug tests, 311 Release tests, Swift build,
+iPad Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-pad-adaptive-{focused,debug,release,build,ios}.log`.
+The disposable iPad Simulator showed all four transport controls and
+the scrubber at regular width, 320-point compact width, and 320-point
+compact width with the largest Dynamic Type setting. Long titles can
+still truncate at that combination. The fixture simulated playback.
+Physical iPad multitasking and SMB playback remain unverified.
+
+Next review **showing Resume on inactive tracks with a saved position**
+in iPad album detail. Reuse the existing local resume flow. The latest
+packaged Mac app is Music Library 0.72 build 73 with SQLite schema 17.
+See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — Stop in the playback bar
 
 The iPad playback bar has a square Stop button alongside the other
 transport controls. It saves the current track position for both playing
