@@ -4,7 +4,29 @@ Last updated: 28 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — iPad Now Playing metadata
+## Current resume — iPad audio interruptions
+
+The companion handles system audio deactivation on iPadOS 27 and the
+interruption-began notification on older versions. It pauses the active
+track, saves the last usable position, and publishes a paused Now Playing
+rate. An interruption cancels an open in progress and invalidates a
+pending automatic advance. Resume is explicit and restores the sampled
+playhead if the interruption reset the audio player’s time.
+
+The 12 focused tests, 324 Debug tests, 313 Release tests, Swift build,
+iPad Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-pad-interruption-{focused,debug,release,build,ios}.log`.
+The disposable iPad simulator posted an iPadOS 27 session-deactivation
+notification during silent audio. It verified rate zero and a saved
+resume position, then stayed paused until explicit Resume. Physical
+interruptions and delivery on older iPadOS versions remain unverified.
+
+Next review **pausing the iPad player when headphones or a wireless
+audio route disconnects**. Use the same playhead and Now Playing handling.
+The latest packaged Mac app is Music Library 0.72 build 73 with SQLite
+schema 17. See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — iPad Now Playing metadata
 
 The companion reports track title, album, duration, elapsed time and
 playback rate to the iPad Now Playing display. Start, pause, resume and

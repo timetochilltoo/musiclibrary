@@ -253,6 +253,62 @@ func companionNowPlaying() async throws {
 }
 
 @MainActor
+@Test("An audio interruption preserves the sampled playhead and cancels a pending replacement")
+func companionAudioInterruption() async throws {
+    let roots: [String: SMBRootAvailability] = ["music": .available(FileManager.default.temporaryDirectory)]
+    let item = track(id: "current")
+    let replacement = track(id: "replacement")
+    let (opening, openingSignal) = AsyncStream<Void>.makeStream()
+    let (release, releaseSignal) = AsyncStream<Void>.makeStream()
+    var activePlayer: AVAudioPlayer?
+    let controller = CompanionPlaybackController(prepare: { url, _, _ in
+        if url.lastPathComponent == "replacement.wav" {
+            openingSignal.yield(())
+            for await _ in release { break }
+        }
+        return PreparedCompanionAudio(player: try AVAudioPlayer(data: resumableWave))
+    }, start: { player in
+        activePlayer = player
+        return true
+    })
+    defer {
+        releaseSignal.finish()
+        openingSignal.finish()
+        controller.stop()
+    }
+    var saves: [TimeInterval] = []
+    var metadata: CompanionNowPlaying?
+    let pauseSubscription = controller.systemPausePositions.sink { saves.append($0.position) }
+    let metadataSubscription = controller.nowPlaying.sink { metadata = $0 }
+    defer {
+        pauseSubscription.cancel()
+        metadataSubscription.cancel()
+    }
+
+    try #require(await controller.play(item, roots: roots))
+    let player = try #require(activePlayer)
+    player.currentTime = 2.5
+    controller.samplePosition()
+    player.currentTime = 0
+    let pending = Task { await controller.play(replacement, roots: roots) }
+    for await _ in opening { break }
+
+    controller.audioSessionWasInterrupted()
+    controller.audioSessionWasInterrupted()
+    #expect(controller.isCancellingOpening)
+    #expect(saves == [2.5])
+    #expect(metadata?.isPlaying == false)
+    #expect(metadata?.elapsed == 2.5)
+    releaseSignal.finish()
+    #expect(!(await pending.value))
+    #expect(controller.currentTrackID == item.id)
+    #expect(!controller.isPlaying)
+    controller.togglePause()
+    #expect(controller.isPlaying)
+    #expect(player.currentTime == 2.5)
+}
+
+@MainActor
 @Test("Stop saves the active position before clearing the player", arguments: [false, true])
 func companionStopSavesPosition(paused: Bool) async throws {
     let item = track(id: "playing")

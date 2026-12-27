@@ -176,18 +176,29 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
             isPlaying = false
             publishNowPlaying()
             if let currentTrackID, let currentPosition { onPaused(currentTrackID, currentPosition) }
-        } else if start(player) {
+        } else {
+            if let position = currentPosition, player.currentTime != position {
+                player.currentTime = position
+            }
+            guard start(player) else {
+                finishPlayback(playerID: ObjectIdentifier(player), completed: false)
+                return
+            }
             isPlaying = true
             samplePosition()
             publishNowPlaying()
-        } else {
-            finishPlayback(playerID: ObjectIdentifier(player), completed: false)
         }
     }
 
     func setPlayingFromSystem(_ shouldPlay: Bool) {
         guard currentTrackID != nil, shouldPlay != isPlaying else { return }
         togglePause { systemPaused.send(($0, $1)) }
+    }
+
+    func audioSessionWasInterrupted() {
+        pendingContinuationID = nil
+        cancelOpening()
+        setPlayingFromSystem(false)
     }
 
     func seek(to requested: TimeInterval, sessionID: UUID, onSeek: (String, TimeInterval?) -> Void) {
@@ -281,10 +292,11 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     func finishPlayback(playerID: ObjectIdentifier, completed: Bool) {
         guard let activeAudio, ObjectIdentifier(activeAudio.player) == playerID, let trackID = currentTrackID else { return }
         let albumID = currentAlbum?.id
+        let canAdvance = isPlaying && openingTitle == nil && albumID != nil
         let position = completed ? nil : currentPosition
         stopActiveAudio()
         if completed {
-            if albumID != nil, openingTitle == nil { pendingContinuationID = activeAudio.id }
+            if canAdvance { pendingContinuationID = activeAudio.id }
             ended.send(.init(outcome: .completed(trackID: trackID), albumID: albumID, continuationID: pendingContinuationID))
         } else {
             errorMessage = "Playback stopped before the track ended. Check the playback folder and try again."

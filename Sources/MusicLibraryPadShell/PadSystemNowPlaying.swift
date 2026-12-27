@@ -1,4 +1,6 @@
 #if os(iOS)
+import AVFAudio
+import Combine
 import MediaPlayer
 
 @MainActor
@@ -9,6 +11,29 @@ final class PadSystemNowPlaying {
     private var commandsRegistered = false
 
     private init() {}
+
+    static var audioSessionDeactivations: AnyPublisher<Void, Never> {
+        let center = NotificationCenter.default
+        #if compiler(>=6.4)
+        if #available(iOS 27, *) {
+            return center.publisher(for: AVAudioSession.didBecomeInactiveNotification)
+                .filter { notification in
+                    let context = notification.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext
+                    return context?.source != .app
+                }
+                .receive(on: DispatchQueue.main)
+                .map { _ in () }
+                .eraseToAnyPublisher()
+        }
+        #endif
+        return center.publisher(for: AVAudioSession.interruptionNotification)
+            .filter { notification in
+                notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue
+            }
+            .receive(on: DispatchQueue.main)
+            .map { _ in () }
+            .eraseToAnyPublisher()
+    }
 
     func update(_ metadata: CompanionNowPlaying?, for controller: CompanionPlaybackController) {
         guard let metadata else {
