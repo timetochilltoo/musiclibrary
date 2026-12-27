@@ -1,10 +1,33 @@
 # Music Library — Project Handoff
 
-Last updated: 27 December 2026
+Last updated: 28 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — saved time beside Resume
+## Current resume — iPad Now Playing metadata
+
+The companion reports track title, album, duration, elapsed time and
+playback rate to the iPad Now Playing display. Start, pause, resume and
+seek publish a new anchor time. Stop and playback end clear the entry.
+Apple’s Now Playing eligibility requires a remote command handler. System
+Play and Pause drive the existing player, and Pause saves a local resume
+position. The companion uses its existing foreground audio session.
+
+The 11 focused tests, 323 Debug tests, 312 Release tests, Swift build,
+iPad Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-pad-system-metadata-{focused,debug,release,build,ios}.log`.
+The disposable iPad Simulator read the published MediaPlayer fields
+while playing silent audio, verified the paused rate and saved position,
+and verified Stop cleared the entry. The fixture invoked the system pause
+handler programmatically. Control Center rendering and hardware buttons
+remain unverified on a physical iPad.
+
+Next review **keeping iPad Now Playing and local resume data in sync
+during audio session interruptions**. Start with the shared playback
+controller. The latest packaged Mac app is Music Library 0.72 build 73
+with SQLite schema 17. See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — saved time beside Resume
 
 Inactive tracks in iPad album detail show the device-local saved time
 below Resume. The timestamp uses minutes and seconds, or includes hours

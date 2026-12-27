@@ -199,6 +199,60 @@ func companionPauseSavesPosition() async throws {
 }
 
 @MainActor
+@Test("Now Playing follows transport changes and saves system pauses")
+func companionNowPlaying() async throws {
+    let item = track(id: "playing")
+    let album = CompanionPlaybackAlbum(id: "edition", title: "Playing Album")
+    let roots: [String: SMBRootAvailability] = ["music": .available(FileManager.default.temporaryDirectory)]
+    var activePlayer: AVAudioPlayer?
+    let controller = CompanionPlaybackController(prepare: { _, _, position in
+        let player = try AVAudioPlayer(data: resumableWave)
+        player.currentTime = position ?? 0
+        return PreparedCompanionAudio(player: player)
+    }, start: { player in
+        activePlayer = player
+        return true
+    })
+    defer { controller.stop() }
+
+    var updates: [CompanionNowPlaying?] = []
+    var savedPositions: [String: TimeInterval] = [:]
+    var time: CompanionPlaybackTime?
+    let metadataSubscription = controller.nowPlaying.sink { updates.append($0) }
+    let pauseSubscription = controller.systemPausePositions.sink { savedPositions[$0.trackID] = $0.position }
+    let timeSubscription = controller.playbackTime.sink { time = $0 }
+    defer {
+        metadataSubscription.cancel()
+        pauseSubscription.cancel()
+        timeSubscription.cancel()
+    }
+
+    try #require(await controller.play(item, album: album, roots: roots, resumingAt: 1.25))
+    let playing = CompanionNowPlaying(title: item.title, albumTitle: album.title, elapsed: 1.25, duration: 6, isPlaying: true)
+    #expect(updates == [nil, playing])
+    let player = try #require(activePlayer)
+    player.currentTime = 2.5
+    controller.samplePosition()
+    #expect(updates == [nil, playing])
+
+    controller.setPlayingFromSystem(false)
+    controller.setPlayingFromSystem(false)
+    let paused = CompanionNowPlaying(title: item.title, albumTitle: album.title, elapsed: 2.5, duration: 6, isPlaying: false)
+    #expect(updates == [nil, playing, paused])
+    #expect(savedPositions == [item.id: 2.5])
+
+    let sessionID = try #require(time?.sessionID)
+    controller.seek(to: 1, sessionID: sessionID) { _, _ in }
+    #expect((updates.last ?? nil)?.elapsed == 1)
+    #expect((updates.last ?? nil)?.isPlaying == false)
+    controller.setPlayingFromSystem(true)
+    #expect((updates.last ?? nil)?.isPlaying == true)
+    controller.finishPlayback(playerID: ObjectIdentifier(player), completed: true)
+    #expect((updates.last ?? nil) == nil)
+    #expect(updates.count == 6)
+}
+
+@MainActor
 @Test("Stop saves the active position before clearing the player", arguments: [false, true])
 func companionStopSavesPosition(paused: Bool) async throws {
     let item = track(id: "playing")

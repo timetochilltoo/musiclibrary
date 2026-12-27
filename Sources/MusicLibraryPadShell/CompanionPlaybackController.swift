@@ -25,6 +25,14 @@ struct CompanionPlaybackTime: Equatable {
     let duration: TimeInterval
 }
 
+struct CompanionNowPlaying: Equatable {
+    let title: String
+    let albumTitle: String?
+    let elapsed: TimeInterval
+    let duration: TimeInterval
+    let isPlaying: Bool
+}
+
 @MainActor
 public final class CompanionPlaybackController: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published public private(set) var currentTrackID: String?
@@ -39,6 +47,8 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     private let start: (AVAudioPlayer) -> Bool
     private let ended = PassthroughSubject<CompanionPlaybackEnding, Never>()
     private let time = CurrentValueSubject<CompanionPlaybackTime?, Never>(nil)
+    private let systemMetadata = CurrentValueSubject<CompanionNowPlaying?, Never>(nil)
+    private let systemPaused = PassthroughSubject<(trackID: String, position: TimeInterval), Never>()
     private var activeAudio: PreparedCompanionAudio?
     private var pendingContinuationID: UUID?
     private var lastUsablePosition: TimeInterval?
@@ -62,6 +72,10 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     }
     var playbackEnding: AnyPublisher<CompanionPlaybackEnding, Never> { ended.eraseToAnyPublisher() }
     var playbackTime: AnyPublisher<CompanionPlaybackTime?, Never> { time.eraseToAnyPublisher() }
+    var nowPlaying: AnyPublisher<CompanionNowPlaying?, Never> { systemMetadata.eraseToAnyPublisher() }
+    var systemPausePositions: AnyPublisher<(trackID: String, position: TimeInterval), Never> {
+        systemPaused.eraseToAnyPublisher()
+    }
 
     public var currentPosition: TimeInterval? {
         guard let player else { return nil }
@@ -133,6 +147,7 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
                 isPlaying = true
                 errorMessage = nil
                 samplePosition()
+                publishNowPlaying()
                 startPositionSampling()
                 if let previousTrack { onReplaced(previousTrack, previousPosition) }
                 return true
@@ -159,13 +174,20 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
             samplePosition()
             player.pause()
             isPlaying = false
+            publishNowPlaying()
             if let currentTrackID, let currentPosition { onPaused(currentTrackID, currentPosition) }
         } else if start(player) {
             isPlaying = true
             samplePosition()
+            publishNowPlaying()
         } else {
             finishPlayback(playerID: ObjectIdentifier(player), completed: false)
         }
+    }
+
+    func setPlayingFromSystem(_ shouldPlay: Bool) {
+        guard currentTrackID != nil, shouldPlay != isPlaying else { return }
+        togglePause { systemPaused.send(($0, $1)) }
     }
 
     func seek(to requested: TimeInterval, sessionID: UUID, onSeek: (String, TimeInterval?) -> Void) {
@@ -179,6 +201,7 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
         player.currentTime = position
         lastUsablePosition = position > 0 ? position : nil
         publishTime()
+        publishNowPlaying()
         onSeek(currentTrackID, lastUsablePosition)
     }
 
@@ -204,6 +227,7 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
         currentAlbum = nil
         isPlaying = false
         if time.value != nil { time.send(nil) }
+        if systemMetadata.value != nil { systemMetadata.send(nil) }
     }
 
     public func dismissError() { errorMessage = nil }
@@ -231,6 +255,12 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
         guard duration.isFinite, duration > 0 else { return }
         let sample = CompanionPlaybackTime(sessionID: activeAudio.id, elapsed: min(lastUsablePosition ?? 0, duration), duration: duration)
         if time.value != sample { time.send(sample) }
+    }
+
+    private func publishNowPlaying() {
+        guard let player, player.duration.isFinite, player.duration > 0 else { return }
+        systemMetadata.send(.init(title: currentTitle, albumTitle: currentAlbum?.title,
+                                  elapsed: currentPosition ?? 0, duration: player.duration, isPlaying: isPlaying))
     }
 
     nonisolated public func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
