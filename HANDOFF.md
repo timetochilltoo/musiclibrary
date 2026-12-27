@@ -4,7 +4,26 @@ Last updated: 27 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — Start Over for a track
+## Current resume — saved time beside Resume
+
+Inactive tracks in iPad album detail show the device-local saved time
+below Resume. The timestamp uses minutes and seconds, or includes hours
+for longer positions. VoiceOver receives the time as the button’s value.
+The active track continues to show live time in the playback bar.
+
+The 10 focused tests, 322 Debug tests, 311 Release tests, Swift build,
+iPad Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-pad-resume-time-{focused,debug,release,build,ios}.log`.
+The disposable iPad Simulator showed 0:09 and 1:02:03 under Resume and
+plain Play on an unsaved track. VoiceOver and physical iPad interaction
+remain unverified.
+
+Next review **publishing the current track and playback position to
+iPad system media controls**. Use the shared playback session and keep
+the first slice focused on metadata. The latest packaged Mac app is Music
+Library 0.72 build 73 with SQLite schema 17. See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — Start Over for a track
 
 In iPad album detail, tracks with a saved position have a playback
 options menu next to the primary action. Start Over opens the selected

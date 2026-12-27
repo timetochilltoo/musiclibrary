@@ -731,7 +731,8 @@ public struct PadAlbumDetailView: View {
         let resolutions = track.assets.map { $0.resolve(using: playbackRoots) }
         let ready = resolutions.first { if case .mapped = $0 { true } else { false } }
         let isActive = playback.currentTrackID == track.id
-        let hasSavedPosition = resumePosition(track.id).map { $0.isFinite && $0 > 0 } ?? false
+        let savedTime = savedTimeLabel(for: track.id)
+        let resumeTime = isActive ? nil : savedTime
         let canOpen = ready != nil && playback.openingTitle == nil
 
         return VStack(alignment: .leading, spacing: 4) {
@@ -743,13 +744,22 @@ public struct PadAlbumDetailView: View {
                 Button {
                     playOrPause(track)
                 } label: {
-                    Text(playbackLabel(isActive: isActive, hasSavedPosition: hasSavedPosition))
-                        .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
-                        .contentShape(.rect)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(playbackLabel(isActive: isActive, hasSavedPosition: savedTime != nil))
+                        if let resumeTime {
+                            Text(resumeTime)
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(Color.secondary)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                    .contentShape(.rect)
                 }
                 .buttonStyle(.borderless)
+                .accessibilityValue(resumeTime ?? "")
                 .disabled(!isActive && !canOpen)
-                if hasSavedPosition {
+                if savedTime != nil {
                     Menu {
                         Button("Start Over", systemImage: "backward.end") {
                             startTrack(track, fromBeginning: true)
@@ -777,6 +787,13 @@ public struct PadAlbumDetailView: View {
             }
         }
         .listRowBackground(isActive ? Color.accentColor.opacity(0.10) : nil)
+    }
+
+    private func savedTimeLabel(for trackID: String) -> String? {
+        guard let position = resumePosition(trackID), position > 0,
+              let seconds = Int(exactly: position.rounded(.down)) else { return nil }
+        let pattern: Duration.TimeFormatStyle.Pattern = seconds >= 3_600 ? .hourMinuteSecond : .minuteSecond
+        return Duration.seconds(seconds).formatted(.time(pattern: pattern))
     }
 
     private func assetStatus(_ resolution: ReadOnlyAssetResolution?) -> String {
