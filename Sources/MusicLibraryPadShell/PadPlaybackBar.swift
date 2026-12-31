@@ -20,7 +20,7 @@ extension ReadOnlyDisc {
     }
 }
 
-struct CompanionDiscNeighbors {
+struct CompanionDiscNeighbors: Equatable {
     var discNumber: Int?
     var previous: ReadOnlyTrack?
     var next: ReadOnlyTrack?

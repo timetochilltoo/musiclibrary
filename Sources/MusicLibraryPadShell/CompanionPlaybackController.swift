@@ -34,6 +34,11 @@ struct CompanionNowPlaying: Equatable {
     let isPlaying: Bool
 }
 
+enum CompanionTrackDirection: Equatable, Sendable {
+    case previous
+    case next
+}
+
 @MainActor
 public final class CompanionPlaybackController: NSObject, ObservableObject, AVAudioPlayerDelegate {
     @Published public private(set) var currentTrackID: String?
@@ -50,6 +55,7 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     private let time = CurrentValueSubject<CompanionPlaybackTime?, Never>(nil)
     private let systemMetadata = CurrentValueSubject<CompanionNowPlaying?, Never>(nil)
     private let systemPositionChanged = PassthroughSubject<(trackID: String, position: TimeInterval?), Never>()
+    private let systemTrackStep = PassthroughSubject<(direction: CompanionTrackDirection, sessionID: UUID), Never>()
     private var activeAudio: PreparedCompanionAudio?
     private var pendingContinuationID: UUID?
     private var lastUsablePosition: TimeInterval?
@@ -73,9 +79,18 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     }
     var playbackEnding: AnyPublisher<CompanionPlaybackEnding, Never> { ended.eraseToAnyPublisher() }
     var playbackTime: AnyPublisher<CompanionPlaybackTime?, Never> { time.eraseToAnyPublisher() }
+    var activeSessionID: UUID? { activeAudio?.id }
     var nowPlaying: AnyPublisher<CompanionNowPlaying?, Never> { systemMetadata.eraseToAnyPublisher() }
     var systemResumePositions: AnyPublisher<(trackID: String, position: TimeInterval?), Never> {
         systemPositionChanged.eraseToAnyPublisher()
+    }
+    var systemTrackSteps: AnyPublisher<(direction: CompanionTrackDirection, sessionID: UUID), Never> {
+        systemTrackStep.eraseToAnyPublisher()
+    }
+
+    func stepFromSystem(_ direction: CompanionTrackDirection, sessionID: UUID) {
+        guard activeSessionID == sessionID, openingTitle == nil else { return }
+        systemTrackStep.send((direction, sessionID))
     }
 
     public var currentPosition: TimeInterval? {
@@ -104,18 +119,22 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     func play(
         _ track: ReadOnlyTrack, album: CompanionPlaybackAlbum, roots: [String: SMBRootAvailability],
         resumingAt position: TimeInterval? = nil, afterCompletion continuationID: UUID? = nil,
+        replacingSessionID: UUID? = nil,
         onReplaced: (String, TimeInterval?) -> Void = { _, _ in }
     ) async -> Bool {
-        await play(track, album: album, resumingAt: position, afterCompletion: continuationID, onReplaced: onReplaced) { roots }
+        await play(track, album: album, resumingAt: position, afterCompletion: continuationID,
+                   replacingSessionID: replacingSessionID, onReplaced: onReplaced) { roots }
     }
 
     private func play(
         _ track: ReadOnlyTrack, album: CompanionPlaybackAlbum? = nil, resumingAt position: TimeInterval?,
-        afterCompletion continuationID: UUID? = nil, onReplaced: (String, TimeInterval?) -> Void,
+        afterCompletion continuationID: UUID? = nil, replacingSessionID: UUID? = nil,
+        onReplaced: (String, TimeInterval?) -> Void,
         resolveRoots: () async -> [String: SMBRootAvailability]
     ) async -> Bool {
         guard openingTitle == nil, !Task.isCancelled else { return false }
         if let continuationID, continuationID != pendingContinuationID { return false }
+        if let replacingSessionID, replacingSessionID != activeSessionID { return false }
         pendingContinuationID = nil
         openingTitle = track.title
         errorMessage = nil

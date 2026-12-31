@@ -261,6 +261,39 @@ func companionNowPlaying() async throws {
 }
 
 @MainActor
+@Test("A queued system track command cannot act on a replacement session")
+func companionSystemTrackStep() async throws {
+    let album = CompanionPlaybackAlbum(id: "edition", title: "Album")
+    let current = track(id: "current")
+    let next = track(id: "next")
+    let roots: [String: SMBRootAvailability] = ["music": .available(FileManager.default.temporaryDirectory)]
+    let controller = CompanionPlaybackController(prepare: { _, _, _ in
+        PreparedCompanionAudio(player: try AVAudioPlayer(data: resumableWave))
+    }, start: { _ in true })
+    defer { controller.stop() }
+    var steps: [CompanionTrackDirection] = []
+    let subscription = controller.systemTrackSteps.sink { steps.append($0.direction) }
+    defer { subscription.cancel() }
+
+    try #require(await controller.play(current, album: album, roots: roots))
+    let sessionID = try #require(controller.activeSessionID)
+    controller.stepFromSystem(.next, sessionID: sessionID)
+    #expect(steps == [.next])
+
+    try #require(await controller.play(current, album: album, roots: roots))
+    let replacementID = try #require(controller.activeSessionID)
+    controller.stepFromSystem(.previous, sessionID: sessionID)
+    #expect(steps == [.next])
+    #expect(!(await controller.play(next, album: album, roots: roots, replacingSessionID: sessionID)))
+    #expect(controller.activeSessionID == replacementID)
+
+    controller.stepFromSystem(.previous, sessionID: replacementID)
+    #expect(steps == [.next, .previous])
+    #expect(await controller.play(next, album: album, roots: roots, replacingSessionID: replacementID))
+    #expect(controller.currentTrackID == next.id)
+}
+
+@MainActor
 @Test("An audio interruption preserves the sampled playhead and cancels a pending replacement")
 func companionAudioInterruption() async throws {
     let roots: [String: SMBRootAvailability] = ["music": .available(FileManager.default.temporaryDirectory)]

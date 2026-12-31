@@ -107,9 +107,16 @@ public struct PadLibraryView: View {
         .environment(\.padCoverContext, PadCoverContext(loader: coverLoader, generation: coverGeneration))
         .environment(\.padShowsPlaybackBar, true)
         #if os(iOS)
-        .onReceive(playback.nowPlaying) { PadSystemNowPlaying.shared.update($0, for: playback) }
+        .onReceive(playback.nowPlaying) { metadata in
+            PadSystemNowPlaying.shared.update(metadata, for: playback)
+            PadSystemNowPlaying.shared.updateTrackCommands(systemTrackNeighbors, for: playback)
+        }
         .onReceive(playback.systemResumePositions) { setResumePosition($0.position, for: $0.trackID) }
+        .onReceive(playback.systemTrackSteps) { stepFromSystem($0.direction, sessionID: $0.sessionID) }
         .onReceive(PadSystemNowPlaying.audioPlaybackInterruptions) { _ in playback.audioSessionWasInterrupted() }
+        .onChange(of: systemTrackNeighbors) { _, neighbors in
+            PadSystemNowPlaying.shared.updateTrackCommands(neighbors, for: playback)
+        }
         .onDisappear { PadSystemNowPlaying.shared.update(nil, for: playback) }
         #endif
         .task { if isLoadingSnapshot { await loadState() } }
@@ -163,11 +170,26 @@ public struct PadLibraryView: View {
     }
 
     private func playFromBar(_ track: ReadOnlyTrack, album: ReadOnlyAlbum) {
-        guard let sourceTrackID = playback.currentTrackID else { return }
+        guard playback.currentAlbum?.id == album.id, let sessionID = playback.activeSessionID else { return }
         Task {
-            guard playback.currentTrackID == sourceTrackID, playback.currentAlbum?.id == album.id else { return }
-            await startTrack(track, album: album, resumingAt: resumePositionsByTrackID[track.id])
+            await startTrack(track, album: album, resumingAt: resumePositionsByTrackID[track.id], replacingSessionID: sessionID)
         }
+    }
+
+    private var systemTrackNeighbors: CompanionDiscNeighbors? {
+        guard playback.openingTitle == nil, let trackID = playback.currentTrackID,
+              let albumID = playback.currentAlbum?.id, let album = album(withID: albumID) else { return nil }
+        return CompanionDiscNeighbors(album: album, trackID: trackID, roots: playbackRoots)
+    }
+
+    private func stepFromSystem(_ direction: CompanionTrackDirection, sessionID: UUID) {
+        guard playback.activeSessionID == sessionID, let neighbors = systemTrackNeighbors,
+              let albumID = playback.currentAlbum?.id, let album = album(withID: albumID) else { return }
+        let track = switch direction {
+        case .previous: neighbors.previous
+        case .next: neighbors.next
+        }
+        if let track { playFromBar(track, album: album) }
     }
 
     private func advanceAfterCompletion(trackID: String, ending: CompanionPlaybackEnding) {
@@ -181,11 +203,12 @@ public struct PadLibraryView: View {
 
     private func startTrack(
         _ track: ReadOnlyTrack, album: ReadOnlyAlbum, resumingAt position: TimeInterval?,
-        afterCompletion continuationID: UUID? = nil
+        afterCompletion continuationID: UUID? = nil, replacingSessionID: UUID? = nil
     ) async {
         if await playback.play(
             track, album: .init(id: album.id, title: album.displayTitle),
             roots: playbackRoots, resumingAt: position, afterCompletion: continuationID,
+            replacingSessionID: replacingSessionID,
             onReplaced: { id, position in
                 if let position { setResumePosition(position, for: id) }
             }

@@ -1258,6 +1258,7 @@ After the Mac milestones stabilize, apply the same album identity and browsing h
 - When the iPad audio session is interrupted, pause and save the current position. Resume when the listener chooses Play.
 - Pause and save the position when an iPad audio output disconnects.
 - Accept seek requests from iPad Now Playing and save the selected position locally.
+- Offer Previous and Next in iPad Now Playing using the same mapped tracks and disc boundaries as in-app playback.
 - iPad visual/device verification is a separate milestone. Do not mark it complete based on a Mac build.
 
 ### 12.15 Implementation architecture and change boundaries

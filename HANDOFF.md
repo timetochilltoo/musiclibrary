@@ -4,7 +4,28 @@ Last updated: 1 January 2027
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — seeking from iPad Now Playing
+## Current resume — Previous and Next in iPad Now Playing
+
+System Previous and Next select the nearest mapped track in the current
+disc. They use the in-app replacement flow to save the outgoing position
+and restore the incoming track’s saved position. Commands are disabled
+at the corresponding disc boundary and while another track opens. The
+handler and player both check the original audio session ID.
+
+The 13 focused tests, 325 Debug tests, 314 Release tests, Swift build,
+iPad Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-pad-system-step-{focused,debug,release,build,ios}.log`.
+The disposable simulator checked both command states at the disc
+boundaries, skipped a physical-only track, saved and restored positions,
+and verified both commands disabled on Stop. It invoked the command path
+programmatically. Physical iPad media controls remain unverified.
+
+Next review **a system Stop command for iPad Now Playing**. Save the
+current playhead using the existing Stop path. The latest packaged Mac
+app is Music Library 0.72 build 73 with SQLite schema 17. See the
+[migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — seeking from iPad Now Playing
 
 The companion accepts system position changes for the active seekable
 track. It uses the same seek flow as the in-app scrubber, updates Now
