@@ -11,9 +11,10 @@ final class PadSystemNowPlaying {
     private var commandsRegistered = false
     private var seekSessionID: UUID?
     private var seekTarget: Any?
-    private var navigationSessionID: UUID?
+    private var transportSessionID: UUID?
     private var previousTarget: Any?
     private var nextTarget: Any?
+    private var stopTarget: Any?
 
     private init() {}
 
@@ -56,14 +57,14 @@ final class PadSystemNowPlaying {
             commands.playCommand.isEnabled = false
             commands.pauseCommand.isEnabled = false
             configureSeek(for: nil)
-            configureNavigation(for: nil)
+            configureTransport(for: nil)
             return
         }
 
         owner = controller
         enableCommands()
         configureSeek(for: metadata.duration >= 1 ? metadata.sessionID : nil)
-        configureNavigation(for: metadata.sessionID)
+        configureTransport(for: metadata.sessionID)
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: metadata.title,
             MPMediaItemPropertyPlaybackDuration: metadata.duration,
@@ -76,33 +77,44 @@ final class PadSystemNowPlaying {
     }
 
     func updateTrackCommands(_ neighbors: CompanionDiscNeighbors?, for controller: CompanionPlaybackController) {
-        guard owner === controller, let navigationSessionID,
-              navigationSessionID == controller.activeSessionID else { return }
+        guard owner === controller, let transportSessionID,
+              transportSessionID == controller.activeSessionID else { return }
         let commands = MPRemoteCommandCenter.shared()
         commands.previousTrackCommand.isEnabled = neighbors?.previous != nil
         commands.nextTrackCommand.isEnabled = neighbors?.next != nil
     }
 
-    private func configureNavigation(for sessionID: UUID?) {
-        guard navigationSessionID != sessionID else { return }
+    private func configureTransport(for sessionID: UUID?) {
+        guard transportSessionID != sessionID else { return }
         let commands = MPRemoteCommandCenter.shared()
         commands.previousTrackCommand.isEnabled = false
         commands.nextTrackCommand.isEnabled = false
+        commands.stopCommand.isEnabled = false
         if let previousTarget { commands.previousTrackCommand.removeTarget(previousTarget) }
         if let nextTarget { commands.nextTrackCommand.removeTarget(nextTarget) }
+        if let stopTarget { commands.stopCommand.removeTarget(stopTarget) }
+        stopTarget = nil
         previousTarget = nil
         nextTarget = nil
-        navigationSessionID = sessionID
+        transportSessionID = sessionID
         if let sessionID {
             previousTarget = registerTrackCommand(commands.previousTrackCommand, direction: .previous, sessionID: sessionID)
             nextTarget = registerTrackCommand(commands.nextTrackCommand, direction: .next, sessionID: sessionID)
+            stopTarget = commands.stopCommand.addTarget { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.transportSessionID == sessionID else { return }
+                    self.owner?.stopFromSystem(sessionID: sessionID)
+                }
+                return .success
+            }
+            commands.stopCommand.isEnabled = true
         }
     }
 
     private func registerTrackCommand(_ command: MPRemoteCommand, direction: CompanionTrackDirection, sessionID: UUID) -> Any {
         command.addTarget { [weak self] _ in
             Task { @MainActor in
-                guard let self, self.navigationSessionID == sessionID else { return }
+                guard let self, self.transportSessionID == sessionID else { return }
                 self.owner?.stepFromSystem(direction, sessionID: sessionID)
             }
             return .success

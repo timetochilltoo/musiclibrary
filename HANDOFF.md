@@ -4,7 +4,28 @@ Last updated: 1 January 2027
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — Previous and Next in iPad Now Playing
+## Current resume — system Stop in iPad Now Playing
+
+The iPad companion accepts system Stop during active or paused playback.
+It saves the playhead through the same path as the in-app Stop button,
+clears Now Playing, and withdraws the Stop command. A delayed command
+for a retired audio session is ignored.
+
+The 14 focused tests, 326 Debug tests, 315 Release tests, Swift build,
+iPad Simulator builds, and whitespace checks passed. The first Release
+run hit the existing MusicBrainz rate-limit timing assertion. The
+standalone rerun passed. Logs are at
+`/private/tmp/musiclibrary-pad-system-stop-{focused,debug,release-retry,build,project-ios,ios}.log`.
+The disposable simulator invoked the Stop path programmatically and
+verified command enablement, saved position, and cleared Now Playing.
+Physical iPad media controls remain unverified.
+
+Next review **system Play/Pause toggle in iPad Now Playing**. Route it
+through the existing pause-and-save and resume flows. The latest packaged
+Mac app is Music Library 0.72 build 73 with SQLite schema 17. See the
+[migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — Previous and Next in iPad Now Playing
 
 System Previous and Next select the nearest mapped track in the current
 disc. They use the in-app replacement flow to save the outgoing position

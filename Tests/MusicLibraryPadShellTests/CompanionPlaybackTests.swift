@@ -383,6 +383,51 @@ func companionStopSavesPosition(paused: Bool) async throws {
 }
 
 @MainActor
+@Test("System Stop saves the active position and ignores a retired session")
+func companionSystemStop() async throws {
+    let item = track(id: "playing")
+    let roots: [String: SMBRootAvailability] = ["music": .available(FileManager.default.temporaryDirectory)]
+    let controller = CompanionPlaybackController(prepare: { _, _, position in
+        let player = try AVAudioPlayer(data: resumableWave)
+        player.currentTime = position ?? 0
+        return PreparedCompanionAudio(player: player)
+    }, start: { _ in true })
+    defer { controller.stop() }
+
+    var savedIDs: [String] = []
+    var savedPositions: [TimeInterval?] = []
+    let saves = controller.systemResumePositions.sink { update in
+        savedIDs.append(update.trackID)
+        savedPositions.append(update.position)
+    }
+    var metadata: CompanionNowPlaying?
+    let nowPlaying = controller.nowPlaying.sink { metadata = $0 }
+    defer {
+        saves.cancel()
+        nowPlaying.cancel()
+    }
+
+    try #require(await controller.play(item, roots: roots))
+    let retiredID = try #require(controller.activeSessionID)
+    try #require(await controller.play(item, roots: roots, resumingAt: 2.5))
+    let sessionID = try #require(controller.activeSessionID)
+    #expect(sessionID != retiredID)
+    controller.stopFromSystem(sessionID: retiredID)
+    #expect(controller.activeSessionID == sessionID)
+    #expect(savedIDs.isEmpty)
+
+    controller.togglePause()
+    controller.stopFromSystem(sessionID: sessionID)
+    #expect(savedIDs == [item.id])
+    #expect(savedPositions == [2.5])
+    #expect(controller.activeSessionID == nil)
+    #expect(metadata == nil)
+
+    controller.stopFromSystem(sessionID: sessionID)
+    #expect(savedIDs == [item.id])
+}
+
+@MainActor
 @Test("Seeking saves the new position, preserves pause and ignores a retired session")
 func companionSeek() async throws {
     let item = track(id: "playing")

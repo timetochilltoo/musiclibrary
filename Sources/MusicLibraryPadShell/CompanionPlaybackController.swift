@@ -250,6 +250,11 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
         stop()
     }
 
+    func stopFromSystem(sessionID: UUID) {
+        guard activeSessionID == sessionID else { return }
+        stop { systemPositionChanged.send(($0, $1)) }
+    }
+
     private func stopActiveAudio() {
         pendingContinuationID = nil
         positionSampler?.cancel()
