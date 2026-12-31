@@ -215,6 +215,11 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
         togglePause { systemPositionChanged.send(($0, $1)) }
     }
 
+    func togglePlayingFromSystem(sessionID: UUID) {
+        guard activeSessionID == sessionID else { return }
+        setPlayingFromSystem(!isPlaying)
+    }
+
     func audioSessionWasInterrupted() {
         pendingContinuationID = nil
         cancelOpening()

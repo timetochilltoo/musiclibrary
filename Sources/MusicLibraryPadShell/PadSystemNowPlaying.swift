@@ -15,6 +15,7 @@ final class PadSystemNowPlaying {
     private var previousTarget: Any?
     private var nextTarget: Any?
     private var stopTarget: Any?
+    private var toggleTarget: Any?
 
     private init() {}
 
@@ -90,9 +91,12 @@ final class PadSystemNowPlaying {
         commands.previousTrackCommand.isEnabled = false
         commands.nextTrackCommand.isEnabled = false
         commands.stopCommand.isEnabled = false
+        commands.togglePlayPauseCommand.isEnabled = false
         if let previousTarget { commands.previousTrackCommand.removeTarget(previousTarget) }
         if let nextTarget { commands.nextTrackCommand.removeTarget(nextTarget) }
         if let stopTarget { commands.stopCommand.removeTarget(stopTarget) }
+        if let toggleTarget { commands.togglePlayPauseCommand.removeTarget(toggleTarget) }
+        toggleTarget = nil
         stopTarget = nil
         previousTarget = nil
         nextTarget = nil
@@ -107,7 +111,15 @@ final class PadSystemNowPlaying {
                 }
                 return .success
             }
+            toggleTarget = commands.togglePlayPauseCommand.addTarget { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.transportSessionID == sessionID else { return }
+                    self.owner?.togglePlayingFromSystem(sessionID: sessionID)
+                }
+                return .success
+            }
             commands.stopCommand.isEnabled = true
+            commands.togglePlayPauseCommand.isEnabled = true
         }
     }
 

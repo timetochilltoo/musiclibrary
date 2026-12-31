@@ -4,7 +4,27 @@ Last updated: 1 January 2027
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — system Stop in iPad Now Playing
+## Current resume — system Play/Pause in iPad Now Playing
+
+The iPad companion accepts a system Play/Pause toggle for the active
+audio session. It saves the playhead when pausing and resumes the same
+track at that position. The command is disabled when playback clears.
+A queued command for a retired session is ignored.
+
+The 14 focused tests, 326 Debug tests, 315 Release tests, Swift build,
+iPad Simulator builds, and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-pad-system-toggle-{focused,debug,release,build,project-ios,ios}.log`.
+The disposable simulator invoked the toggle path programmatically and
+verified saved position, resume in the same session, Now Playing rates,
+and command enablement. Physical media controls remain unverified.
+
+Next review **album artwork in iPad system Now Playing**. Reuse the
+companion’s existing verified cover cache and guard asynchronous
+results against a changed audio session. The latest packaged Mac app
+is Music Library 0.72 build 73 with SQLite schema 17. See the
+[migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — system Stop in iPad Now Playing
 
 The iPad companion accepts system Stop during active or paused playback.
 It saves the playhead through the same path as the in-app Stop button,

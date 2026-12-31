@@ -199,8 +199,8 @@ func companionPauseSavesPosition() async throws {
 }
 
 @MainActor
-@Test("Now Playing follows transport changes and saves system pauses and seeks")
-func companionNowPlaying() async throws {
+@Test("Now Playing follows transport changes and saves system pauses and seeks", arguments: [false, true])
+func companionNowPlaying(useToggle: Bool) async throws {
     let item = track(id: "playing")
     let album = CompanionPlaybackAlbum(id: "edition", title: "Playing Album")
     let roots: [String: SMBRootAvailability] = ["music": .available(FileManager.default.temporaryDirectory)]
@@ -237,8 +237,15 @@ func companionNowPlaying() async throws {
     controller.samplePosition()
     #expect(updates == [nil, playing])
 
-    controller.setPlayingFromSystem(false)
-    controller.setPlayingFromSystem(false)
+    controller.togglePlayingFromSystem(sessionID: UUID())
+    #expect(updates == [nil, playing])
+    #expect(savedPositions.isEmpty)
+    if useToggle {
+        controller.togglePlayingFromSystem(sessionID: sessionID)
+    } else {
+        controller.setPlayingFromSystem(false)
+        controller.setPlayingFromSystem(false)
+    }
     let paused = CompanionNowPlaying(sessionID: sessionID, title: item.title, albumTitle: album.title,
                                      elapsed: 2.5, duration: 6, isPlaying: false)
     #expect(updates == [nil, playing, paused])
@@ -250,11 +257,17 @@ func companionNowPlaying() async throws {
     #expect((updates.last ?? nil)?.elapsed == 1)
     #expect((updates.last ?? nil)?.isPlaying == false)
     #expect(savedPositions == [item.id: 1])
+    if useToggle {
+        controller.togglePlayingFromSystem(sessionID: sessionID)
+    } else {
+        controller.setPlayingFromSystem(true)
+    }
+    #expect((updates.last ?? nil)?.isPlaying == true)
+    #expect((updates.last ?? nil)?.elapsed == 1)
+    #expect(savedPositions == [item.id: 1])
     controller.seekFromSystem(to: 0, sessionID: sessionID)
     #expect((updates.last ?? nil)?.elapsed == 0)
     #expect(savedPositions.isEmpty)
-    controller.setPlayingFromSystem(true)
-    #expect((updates.last ?? nil)?.isPlaying == true)
     controller.finishPlayback(playerID: ObjectIdentifier(player), completed: true)
     #expect((updates.last ?? nil) == nil)
     #expect(updates.count == 7)
