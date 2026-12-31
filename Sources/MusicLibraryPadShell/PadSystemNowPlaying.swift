@@ -12,7 +12,18 @@ final class PadSystemNowPlaying {
 
     private init() {}
 
-    static var audioSessionDeactivations: AnyPublisher<Void, Never> {
+    static var audioPlaybackInterruptions: AnyPublisher<Void, Never> {
+        let disconnects = NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
+            .filter { notification in
+                notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue
+            }
+        return audioSessionDeactivations.merge(with: disconnects)
+            .receive(on: DispatchQueue.main)
+            .map { _ in () }
+            .eraseToAnyPublisher()
+    }
+
+    private static var audioSessionDeactivations: AnyPublisher<Notification, Never> {
         let center = NotificationCenter.default
         #if compiler(>=6.4)
         if #available(iOS 27, *) {
@@ -21,8 +32,6 @@ final class PadSystemNowPlaying {
                     let context = notification.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext
                     return context?.source != .app
                 }
-                .receive(on: DispatchQueue.main)
-                .map { _ in () }
                 .eraseToAnyPublisher()
         }
         #endif
@@ -30,8 +39,6 @@ final class PadSystemNowPlaying {
             .filter { notification in
                 notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue
             }
-            .receive(on: DispatchQueue.main)
-            .map { _ in () }
             .eraseToAnyPublisher()
     }
 

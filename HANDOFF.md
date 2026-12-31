@@ -1,10 +1,31 @@
 # Music Library — Project Handoff
 
-Last updated: 28 December 2026
+Last updated: 31 December 2026
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — iPad audio interruptions
+## Current resume — iPad audio output disconnects
+
+The companion observes audio route changes alongside audio-session
+interruptions. When an output disconnects, it pauses the current track,
+saves the position, and updates Now Playing. Device connections and
+route overrides leave playback in its current state. Playback resumes
+on explicit request after reconnecting.
+
+The 12 focused tests, 324 Debug tests, 313 Release tests, Swift build,
+iPad Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-pad-route-loss-{focused,debug,release,build,ios}.log`.
+The disposable iPad Simulator posted connection, override and disconnect
+notifications during silent playback. The disconnect saved the position
+and set the Now Playing rate to zero. Reconnecting kept the track paused
+until explicit Resume. Physical audio hardware remains unverified.
+
+Next review **seeking from iPad system media controls**. Route the
+system timeline command through the active player’s existing seek flow.
+The latest packaged Mac app is Music Library 0.72 build 73 with SQLite
+schema 17. See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — iPad audio interruptions
 
 The companion handles system audio deactivation on iPadOS 27 and the
 interruption-began notification on older versions. It pauses the active

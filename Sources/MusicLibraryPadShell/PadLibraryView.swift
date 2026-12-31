@@ -109,7 +109,7 @@ public struct PadLibraryView: View {
         #if os(iOS)
         .onReceive(playback.nowPlaying) { PadSystemNowPlaying.shared.update($0, for: playback) }
         .onReceive(playback.systemPausePositions) { setResumePosition($0.position, for: $0.trackID) }
-        .onReceive(PadSystemNowPlaying.audioSessionDeactivations) { _ in playback.audioSessionWasInterrupted() }
+        .onReceive(PadSystemNowPlaying.audioPlaybackInterruptions) { _ in playback.audioSessionWasInterrupted() }
         .onDisappear { PadSystemNowPlaying.shared.update(nil, for: playback) }
         #endif
         .task { if isLoadingSnapshot { await loadState() } }
