@@ -26,6 +26,7 @@ struct CompanionPlaybackTime: Equatable {
 }
 
 struct CompanionNowPlaying: Equatable {
+    let sessionID: UUID
     let title: String
     let albumTitle: String?
     let elapsed: TimeInterval
@@ -48,7 +49,7 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     private let ended = PassthroughSubject<CompanionPlaybackEnding, Never>()
     private let time = CurrentValueSubject<CompanionPlaybackTime?, Never>(nil)
     private let systemMetadata = CurrentValueSubject<CompanionNowPlaying?, Never>(nil)
-    private let systemPaused = PassthroughSubject<(trackID: String, position: TimeInterval), Never>()
+    private let systemPositionChanged = PassthroughSubject<(trackID: String, position: TimeInterval?), Never>()
     private var activeAudio: PreparedCompanionAudio?
     private var pendingContinuationID: UUID?
     private var lastUsablePosition: TimeInterval?
@@ -73,8 +74,8 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     var playbackEnding: AnyPublisher<CompanionPlaybackEnding, Never> { ended.eraseToAnyPublisher() }
     var playbackTime: AnyPublisher<CompanionPlaybackTime?, Never> { time.eraseToAnyPublisher() }
     var nowPlaying: AnyPublisher<CompanionNowPlaying?, Never> { systemMetadata.eraseToAnyPublisher() }
-    var systemPausePositions: AnyPublisher<(trackID: String, position: TimeInterval), Never> {
-        systemPaused.eraseToAnyPublisher()
+    var systemResumePositions: AnyPublisher<(trackID: String, position: TimeInterval?), Never> {
+        systemPositionChanged.eraseToAnyPublisher()
     }
 
     public var currentPosition: TimeInterval? {
@@ -192,7 +193,7 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
 
     func setPlayingFromSystem(_ shouldPlay: Bool) {
         guard currentTrackID != nil, shouldPlay != isPlaying else { return }
-        togglePause { systemPaused.send(($0, $1)) }
+        togglePause { systemPositionChanged.send(($0, $1)) }
     }
 
     func audioSessionWasInterrupted() {
@@ -214,6 +215,10 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
         publishTime()
         publishNowPlaying()
         onSeek(currentTrackID, lastUsablePosition)
+    }
+
+    func seekFromSystem(to position: TimeInterval, sessionID: UUID) {
+        seek(to: position, sessionID: sessionID) { systemPositionChanged.send(($0, $1)) }
     }
 
     public func stop() {
@@ -269,9 +274,9 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     }
 
     private func publishNowPlaying() {
-        guard let player, player.duration.isFinite, player.duration > 0 else { return }
-        systemMetadata.send(.init(title: currentTitle, albumTitle: currentAlbum?.title,
-                                  elapsed: currentPosition ?? 0, duration: player.duration, isPlaying: isPlaying))
+        guard let activeAudio, activeAudio.player.duration.isFinite, activeAudio.player.duration > 0 else { return }
+        systemMetadata.send(.init(sessionID: activeAudio.id, title: currentTitle, albumTitle: currentAlbum?.title,
+                                  elapsed: currentPosition ?? 0, duration: activeAudio.player.duration, isPlaying: isPlaying))
     }
 
     nonisolated public func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {

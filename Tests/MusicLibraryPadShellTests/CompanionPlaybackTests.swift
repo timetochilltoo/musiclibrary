@@ -199,7 +199,7 @@ func companionPauseSavesPosition() async throws {
 }
 
 @MainActor
-@Test("Now Playing follows transport changes and saves system pauses")
+@Test("Now Playing follows transport changes and saves system pauses and seeks")
 func companionNowPlaying() async throws {
     let item = track(id: "playing")
     let album = CompanionPlaybackAlbum(id: "edition", title: "Playing Album")
@@ -219,16 +219,18 @@ func companionNowPlaying() async throws {
     var savedPositions: [String: TimeInterval] = [:]
     var time: CompanionPlaybackTime?
     let metadataSubscription = controller.nowPlaying.sink { updates.append($0) }
-    let pauseSubscription = controller.systemPausePositions.sink { savedPositions[$0.trackID] = $0.position }
+    let positionSubscription = controller.systemResumePositions.sink { savedPositions[$0.trackID] = $0.position }
     let timeSubscription = controller.playbackTime.sink { time = $0 }
     defer {
         metadataSubscription.cancel()
-        pauseSubscription.cancel()
+        positionSubscription.cancel()
         timeSubscription.cancel()
     }
 
     try #require(await controller.play(item, album: album, roots: roots, resumingAt: 1.25))
-    let playing = CompanionNowPlaying(title: item.title, albumTitle: album.title, elapsed: 1.25, duration: 6, isPlaying: true)
+    let sessionID = try #require(time?.sessionID)
+    let playing = CompanionNowPlaying(sessionID: sessionID, title: item.title, albumTitle: album.title,
+                                      elapsed: 1.25, duration: 6, isPlaying: true)
     #expect(updates == [nil, playing])
     let player = try #require(activePlayer)
     player.currentTime = 2.5
@@ -237,19 +239,25 @@ func companionNowPlaying() async throws {
 
     controller.setPlayingFromSystem(false)
     controller.setPlayingFromSystem(false)
-    let paused = CompanionNowPlaying(title: item.title, albumTitle: album.title, elapsed: 2.5, duration: 6, isPlaying: false)
+    let paused = CompanionNowPlaying(sessionID: sessionID, title: item.title, albumTitle: album.title,
+                                     elapsed: 2.5, duration: 6, isPlaying: false)
     #expect(updates == [nil, playing, paused])
     #expect(savedPositions == [item.id: 2.5])
 
-    let sessionID = try #require(time?.sessionID)
-    controller.seek(to: 1, sessionID: sessionID) { _, _ in }
+    controller.seekFromSystem(to: 1, sessionID: UUID())
+    #expect(updates == [nil, playing, paused])
+    controller.seekFromSystem(to: 1, sessionID: sessionID)
     #expect((updates.last ?? nil)?.elapsed == 1)
     #expect((updates.last ?? nil)?.isPlaying == false)
+    #expect(savedPositions == [item.id: 1])
+    controller.seekFromSystem(to: 0, sessionID: sessionID)
+    #expect((updates.last ?? nil)?.elapsed == 0)
+    #expect(savedPositions.isEmpty)
     controller.setPlayingFromSystem(true)
     #expect((updates.last ?? nil)?.isPlaying == true)
     controller.finishPlayback(playerID: ObjectIdentifier(player), completed: true)
     #expect((updates.last ?? nil) == nil)
-    #expect(updates.count == 6)
+    #expect(updates.count == 7)
 }
 
 @MainActor
@@ -278,7 +286,7 @@ func companionAudioInterruption() async throws {
     }
     var saves: [TimeInterval] = []
     var metadata: CompanionNowPlaying?
-    let pauseSubscription = controller.systemPausePositions.sink { saves.append($0.position) }
+    let pauseSubscription = controller.systemResumePositions.sink { if let position = $0.position { saves.append(position) } }
     let metadataSubscription = controller.nowPlaying.sink { metadata = $0 }
     defer {
         pauseSubscription.cancel()

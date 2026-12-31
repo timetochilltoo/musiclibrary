@@ -9,6 +9,8 @@ final class PadSystemNowPlaying {
 
     private weak var owner: CompanionPlaybackController?
     private var commandsRegistered = false
+    private var seekSessionID: UUID?
+    private var seekTarget: Any?
 
     private init() {}
 
@@ -50,11 +52,13 @@ final class PadSystemNowPlaying {
             let commands = MPRemoteCommandCenter.shared()
             commands.playCommand.isEnabled = false
             commands.pauseCommand.isEnabled = false
+            configureSeek(for: nil)
             return
         }
 
         owner = controller
         enableCommands()
+        configureSeek(for: metadata.duration >= 1 ? metadata.sessionID : nil)
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: metadata.title,
             MPMediaItemPropertyPlaybackDuration: metadata.duration,
@@ -64,6 +68,28 @@ final class PadSystemNowPlaying {
         ]
         if let albumTitle = metadata.albumTitle { info[MPMediaItemPropertyAlbumTitle] = albumTitle }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
+    private func configureSeek(for sessionID: UUID?) {
+        let command = MPRemoteCommandCenter.shared().changePlaybackPositionCommand
+        if seekSessionID != sessionID {
+            if let seekTarget { command.removeTarget(seekTarget) }
+            seekTarget = nil
+            seekSessionID = sessionID
+            if let sessionID {
+                seekTarget = command.addTarget { [weak self] event in
+                    guard let event = event as? MPChangePlaybackPositionCommandEvent,
+                          event.positionTime.isFinite else { return .commandFailed }
+                    let position = event.positionTime
+                    Task { @MainActor in
+                        guard let self, self.seekSessionID == sessionID else { return }
+                        self.owner?.seekFromSystem(to: position, sessionID: sessionID)
+                    }
+                    return .success
+                }
+            }
+        }
+        command.isEnabled = seekTarget != nil
     }
 
     private func enableCommands() {

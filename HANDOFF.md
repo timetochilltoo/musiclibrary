@@ -1,10 +1,31 @@
 # Music Library — Project Handoff
 
-Last updated: 31 December 2026
+Last updated: 1 January 2027
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — iPad audio output disconnects
+## Current resume — seeking from iPad Now Playing
+
+The companion accepts system position changes for the active seekable
+track. It uses the same seek flow as the in-app scrubber, updates Now
+Playing, and saves the new position. Seeking to zero clears the saved
+entry. Each handler is tied to the audio session that registered it,
+so a delayed command cannot seek a replacement track.
+
+The 12 focused tests, 324 Debug tests, 313 Release tests, Swift build,
+iPad Simulator build and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-pad-system-seek-{focused,debug,release,build,ios}.log`.
+The disposable simulator verified command enablement, a saved and
+published seek while paused, clearing at zero, and disabling on Stop.
+The fixture invoked the shared system seek path programmatically. The
+Control Center gesture remains unverified on a physical iPad.
+
+Next review **Previous and Next commands in iPad system media controls**.
+Reuse the mapped-track selection and current-disc boundaries. The latest
+packaged Mac app is Music Library 0.72 build 73 with SQLite schema 17.
+See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — iPad audio output disconnects
 
 The companion observes audio route changes alongside audio-session
 interruptions. When an output disconnects, it pauses the current track,
