@@ -4,7 +4,28 @@ Last updated: 1 January 2027
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — system Play/Pause in iPad Now Playing
+## Current resume — album artwork in iPad Now Playing
+
+System Now Playing displays the active album’s verified cached cover.
+Pause and seek preserve it. Track changes and Stop clear the old image,
+and verified snapshot refreshes reevaluate the active album’s cover.
+The MediaPlayer bridge cancels superseded loads and only applies
+artwork to the audio session and player that requested it.
+
+The 18 focused tests, 326 Debug tests, 315 Release tests, Swift build,
+iPad Simulator builds, and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-pad-system-artwork-{focused,debug,release,build,project-ios,ios}.log`.
+The disposable simulator verified the first cover, resizing, persistence
+on pause, replacement, stale request rejection, refresh in the same
+audio session, corrupt-cover handling, and clearing on Stop. Lock
+Screen and Control Center presentation remain unverified on hardware.
+
+Next review **album artist in iPad Now Playing**. Use the album artist
+already published in the read-only snapshot when available. The latest
+packaged Mac app is Music Library 0.72 build 73 with SQLite schema 17.
+See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — system Play/Pause in iPad Now Playing
 
 The iPad companion accepts a system Play/Pause toggle for the active
 audio session. It saves the playhead when pausing and resumes the same

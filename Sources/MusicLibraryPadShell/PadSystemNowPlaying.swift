@@ -2,7 +2,14 @@
 import AVFAudio
 import Combine
 import MediaPlayer
+import MusicReadOnlyClient
+import UIKit
 
+struct PadSystemArtworkRequest: Equatable {
+    let sessionID: UUID
+    let reference: SnapshotCoverReference?
+    let generation: Int
+}
 @MainActor
 final class PadSystemNowPlaying {
     static let shared = PadSystemNowPlaying()
@@ -16,6 +23,8 @@ final class PadSystemNowPlaying {
     private var nextTarget: Any?
     private var stopTarget: Any?
     private var toggleTarget: Any?
+    private var artworkRequest: PadSystemArtworkRequest?
+    private var artworkLoad: Task<Void, Never>?
 
     private init() {}
 
@@ -53,6 +62,7 @@ final class PadSystemNowPlaying {
         guard let metadata else {
             guard owner === controller else { return }
             owner = nil
+            cancelArtworkLoad()
             MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
             let commands = MPRemoteCommandCenter.shared()
             commands.playCommand.isEnabled = false
@@ -62,6 +72,10 @@ final class PadSystemNowPlaying {
             return
         }
 
+        let center = MPNowPlayingInfoCenter.default()
+        let sameSession = owner === controller && transportSessionID == metadata.sessionID
+        if !sameSession { cancelArtworkLoad() }
+        let artwork = sameSession ? center.nowPlayingInfo?[MPMediaItemPropertyArtwork] : nil
         owner = controller
         enableCommands()
         configureSeek(for: metadata.duration >= 1 ? metadata.sessionID : nil)
@@ -74,7 +88,56 @@ final class PadSystemNowPlaying {
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue
         ]
         if let albumTitle = metadata.albumTitle { info[MPMediaItemPropertyAlbumTitle] = albumTitle }
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        info[MPMediaItemPropertyArtwork] = artwork
+        center.nowPlayingInfo = info
+    }
+
+    func loadArtwork(_ request: PadSystemArtworkRequest, using loader: PadCoverLoader,
+                     for controller: CompanionPlaybackController) {
+        guard owner === controller, transportSessionID == request.sessionID,
+              artworkRequest != request else { return }
+        cancelArtworkLoad()
+        artworkRequest = request
+        updateArtwork(nil, sessionID: request.sessionID, for: controller)
+        guard let reference = request.reference else { return }
+        artworkLoad = Task { [weak self, weak controller] in
+            guard let image = await loader.image(for: reference), !Task.isCancelled,
+                  let self, let controller, self.artworkRequest == request else { return }
+            self.updateArtwork(image, sessionID: request.sessionID, for: controller)
+        }
+    }
+
+    private func cancelArtworkLoad() {
+        artworkLoad?.cancel()
+        artworkLoad = nil
+        artworkRequest = nil
+    }
+
+    private func updateArtwork(_ image: CGImage?, sessionID: UUID, for controller: CompanionPlaybackController) {
+        let center = MPNowPlayingInfoCenter.default()
+        guard owner === controller, transportSessionID == sessionID,
+              controller.activeSessionID == sessionID, var info = center.nowPlayingInfo else { return }
+        info[MPMediaItemPropertyArtwork] = image.map(Self.makeArtwork)
+        center.nowPlayingInfo = info
+    }
+
+    private nonisolated static func makeArtwork(from image: CGImage) -> MPMediaItemArtwork {
+        let cover = UIImage(cgImage: image)
+        return MPMediaItemArtwork(boundsSize: cover.size) { size in
+            guard size.width >= 1, size.height >= 1,
+                  size.width <= cover.size.width, size.height <= cover.size.height,
+                  size != cover.size else { return cover }
+            let scale = min(size.width / cover.size.width, size.height / cover.size.height)
+            let width = cover.size.width * scale
+            let height = cover.size.height * scale
+            let rect = CGRect(x: (size.width - width) / 2, y: (size.height - height) / 2,
+                              width: width, height: height)
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                cover.draw(in: rect)
+            }
+        }
     }
 
     func updateTrackCommands(_ neighbors: CompanionDiscNeighbors?, for controller: CompanionPlaybackController) {

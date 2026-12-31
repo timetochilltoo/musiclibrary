@@ -109,6 +109,7 @@ public struct PadLibraryView: View {
         #if os(iOS)
         .onReceive(playback.nowPlaying) { metadata in
             PadSystemNowPlaying.shared.update(metadata, for: playback)
+            updateSystemArtwork(systemArtworkRequest)
             PadSystemNowPlaying.shared.updateTrackCommands(systemTrackNeighbors, for: playback)
         }
         .onReceive(playback.systemResumePositions) { setResumePosition($0.position, for: $0.trackID) }
@@ -116,6 +117,9 @@ public struct PadLibraryView: View {
         .onReceive(PadSystemNowPlaying.audioPlaybackInterruptions) { _ in playback.audioSessionWasInterrupted() }
         .onChange(of: systemTrackNeighbors) { _, neighbors in
             PadSystemNowPlaying.shared.updateTrackCommands(neighbors, for: playback)
+        }
+        .onChange(of: systemArtworkRequest) { _, request in
+            updateSystemArtwork(request)
         }
         .onDisappear { PadSystemNowPlaying.shared.update(nil, for: playback) }
         #endif
@@ -175,6 +179,19 @@ public struct PadLibraryView: View {
             await startTrack(track, album: album, resumingAt: resumePositionsByTrackID[track.id], replacingSessionID: sessionID)
         }
     }
+
+    #if os(iOS)
+    private var systemArtworkRequest: PadSystemArtworkRequest? {
+        guard let sessionID = playback.activeSessionID else { return nil }
+        let reference = playback.currentAlbum.flatMap { album(withID: $0.id)?.coverThumbnail }
+        return .init(sessionID: sessionID, reference: reference, generation: coverGeneration)
+    }
+
+    private func updateSystemArtwork(_ request: PadSystemArtworkRequest?) {
+        guard let request else { return }
+        PadSystemNowPlaying.shared.loadArtwork(request, using: coverLoader, for: playback)
+    }
+    #endif
 
     private var systemTrackNeighbors: CompanionDiscNeighbors? {
         guard playback.openingTitle == nil, let trackID = playback.currentTrackID,
