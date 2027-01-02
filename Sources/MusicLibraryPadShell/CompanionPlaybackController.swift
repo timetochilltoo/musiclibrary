@@ -11,6 +11,18 @@ public enum CompanionPlaybackEnd: Equatable, Sendable {
 struct CompanionPlaybackAlbum: Equatable {
     let id: String
     let title: String
+    let artist: String?
+
+    init(id: String, title: String, artist: String? = nil) {
+        self.id = id
+        self.title = title
+        let credit = artist?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.artist = credit.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    init(_ album: ReadOnlyAlbum) {
+        self.init(id: album.id, title: album.displayTitle, artist: album.albumArtist)
+    }
 }
 
 struct CompanionPlaybackEnding: Sendable {
@@ -29,6 +41,7 @@ struct CompanionNowPlaying: Equatable {
     let sessionID: UUID
     let title: String
     let albumTitle: String?
+    let albumArtist: String?
     let elapsed: TimeInterval
     let duration: TimeInterval
     let isPlaying: Bool
@@ -305,6 +318,7 @@ public final class CompanionPlaybackController: NSObject, ObservableObject, AVAu
     private func publishNowPlaying() {
         guard let activeAudio, activeAudio.player.duration.isFinite, activeAudio.player.duration > 0 else { return }
         systemMetadata.send(.init(sessionID: activeAudio.id, title: currentTitle, albumTitle: currentAlbum?.title,
+                                  albumArtist: currentAlbum?.artist,
                                   elapsed: currentPosition ?? 0, duration: activeAudio.player.duration, isPlaying: isPlaying))
     }
 

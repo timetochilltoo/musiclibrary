@@ -88,6 +88,10 @@ final class PadSystemNowPlaying {
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue
         ]
         if let albumTitle = metadata.albumTitle { info[MPMediaItemPropertyAlbumTitle] = albumTitle }
+        if let artist = metadata.albumArtist {
+            info[MPMediaItemPropertyAlbumArtist] = artist
+            info[MPMediaItemPropertyArtist] = artist
+        }
         info[MPMediaItemPropertyArtwork] = artwork
         center.nowPlayingInfo = info
     }

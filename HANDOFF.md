@@ -1,10 +1,29 @@
 # Music Library — Project Handoff
 
-Last updated: 1 January 2027
+Last updated: 2 January 2027
 Repository: `https://github.com/timetochilltoo/musiclibrary.git`
 Primary branch: `main`
 
-## Current resume — album artwork in iPad Now Playing
+## Current resume — album artist in iPad Now Playing
+
+The iPad companion uses the published album artist in system Now
+Playing. Album detail, playback bar navigation, and auto-advance all
+pass the same album credit to playback. A blank or missing credit
+leaves the artist fields empty when the track changes.
+
+The 15 focused tests, 327 Debug tests, 316 Release tests, Swift build,
+iPad Simulator builds, and whitespace checks passed. Logs are at
+`/private/tmp/musiclibrary-pad-system-artist-{focused,debug,release,build,project-ios,ios}.log`.
+The disposable simulator verified both MediaPlayer artist fields,
+retention on pause and seek, and clearing when an uncredited track
+starts or playback stops. Physical iPad presentation remains unverified.
+
+Next review **track and disc numbers in iPad Now Playing**. Use the
+published track and disc numbers and omit unavailable values. The
+latest packaged Mac app is Music Library 0.72 build 73 with SQLite
+schema 17. See the [migration inventory](CATALOGUE_USE_MIGRATION.md).
+
+## Previous resume — album artwork in iPad Now Playing
 
 System Now Playing displays the active album’s verified cached cover.
 Pause and seek preserve it. Track changes and Stop clear the old image,

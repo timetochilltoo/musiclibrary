@@ -223,7 +223,7 @@ public struct PadLibraryView: View {
         afterCompletion continuationID: UUID? = nil, replacingSessionID: UUID? = nil
     ) async {
         if await playback.play(
-            track, album: .init(id: album.id, title: album.displayTitle),
+            track, album: CompanionPlaybackAlbum(album),
             roots: playbackRoots, resumingAt: position, afterCompletion: continuationID,
             replacingSessionID: replacingSessionID,
             onReplaced: { id, position in
@@ -870,7 +870,7 @@ public struct PadAlbumDetailView: View {
     private func startTrack(_ track: ReadOnlyTrack, fromBeginning: Bool = false) {
         Task {
             if await playback.play(
-                track, album: .init(id: album.id, title: album.displayTitle),
+                track, album: CompanionPlaybackAlbum(album),
                 roots: playbackRoots, resumingAt: fromBeginning ? nil : resumePosition(track.id),
                 onReplaced: { id, position in
                     if fromBeginning && id == track.id { return }

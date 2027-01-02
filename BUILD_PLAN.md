@@ -1262,6 +1262,7 @@ After the Mac milestones stabilize, apply the same album identity and browsing h
 - Handle Stop from iPad system media controls by saving the playhead and clearing playback.
 - Support a single system Play/Pause action that saves the position when pausing and resumes the same track.
 - Show the current album’s verified cached cover in iPad Now Playing when available.
+- Show the published album artist in iPad Now Playing when a credit is available.
 - iPad visual/device verification is a separate milestone. Do not mark it complete based on a Mac build.
 
 ### 12.15 Implementation architecture and change boundaries

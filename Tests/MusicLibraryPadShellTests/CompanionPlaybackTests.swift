@@ -202,7 +202,7 @@ func companionPauseSavesPosition() async throws {
 @Test("Now Playing follows transport changes and saves system pauses and seeks", arguments: [false, true])
 func companionNowPlaying(useToggle: Bool) async throws {
     let item = track(id: "playing")
-    let album = CompanionPlaybackAlbum(id: "edition", title: "Playing Album")
+    let album = CompanionPlaybackAlbum(id: "edition", title: "Playing Album", artist: "Fixture Ensemble")
     let roots: [String: SMBRootAvailability] = ["music": .available(FileManager.default.temporaryDirectory)]
     var activePlayer: AVAudioPlayer?
     let controller = CompanionPlaybackController(prepare: { _, _, position in
@@ -230,6 +230,7 @@ func companionNowPlaying(useToggle: Bool) async throws {
     try #require(await controller.play(item, album: album, roots: roots, resumingAt: 1.25))
     let sessionID = try #require(time?.sessionID)
     let playing = CompanionNowPlaying(sessionID: sessionID, title: item.title, albumTitle: album.title,
+                                      albumArtist: "Fixture Ensemble",
                                       elapsed: 1.25, duration: 6, isPlaying: true)
     #expect(updates == [nil, playing])
     let player = try #require(activePlayer)
@@ -247,6 +248,7 @@ func companionNowPlaying(useToggle: Bool) async throws {
         controller.setPlayingFromSystem(false)
     }
     let paused = CompanionNowPlaying(sessionID: sessionID, title: item.title, albumTitle: album.title,
+                                      albumArtist: "Fixture Ensemble",
                                      elapsed: 2.5, duration: 6, isPlaying: false)
     #expect(updates == [nil, playing, paused])
     #expect(savedPositions == [item.id: 2.5])
@@ -271,6 +273,33 @@ func companionNowPlaying(useToggle: Bool) async throws {
     controller.finishPlayback(playerID: ObjectIdentifier(player), completed: true)
     #expect((updates.last ?? nil) == nil)
     #expect(updates.count == 7)
+    #expect(updates.compactMap { $0 }.allSatisfy { $0.albumArtist == "Fixture Ensemble" })
+}
+
+@MainActor
+@Test("Now Playing clears the previous album artist when the next album has no credit", arguments: [nil, "  \n"] as [String?])
+func companionNowPlayingMissingArtist(missingCredit: String?) async throws {
+    let item = track(id: "playing")
+    let roots: [String: SMBRootAvailability] = ["music": .available(FileManager.default.temporaryDirectory)]
+    let controller = CompanionPlaybackController(prepare: { _, _, _ in
+        PreparedCompanionAudio(player: try AVAudioPlayer(data: resumableWave))
+    }, start: { _ in true })
+    defer { controller.stop() }
+
+    var metadata: CompanionNowPlaying?
+    let subscription = controller.nowPlaying.sink { metadata = $0 }
+    defer { subscription.cancel() }
+
+    let credited = ReadOnlyAlbum(id: "credited", title: "Credited", hasCD: false,
+                                 hasDigital: true, albumArtist: "  Duo & Ensemble  ")
+    try #require(await controller.play(item, album: CompanionPlaybackAlbum(credited), roots: roots, resumingAt: nil))
+    #expect(metadata?.albumArtist == "Duo & Ensemble")
+
+    let uncredited = ReadOnlyAlbum(id: "uncredited", title: "Uncredited", hasCD: false,
+                                   hasDigital: true, albumArtist: missingCredit)
+    try #require(await controller.play(item, album: CompanionPlaybackAlbum(uncredited), roots: roots, resumingAt: nil))
+    #expect(metadata?.albumTitle == uncredited.displayTitle)
+    #expect(metadata?.albumArtist == nil)
 }
 
 @MainActor
